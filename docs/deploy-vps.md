@@ -1,11 +1,11 @@
 # Deploying to a VPS
 
 Everything runs on your server in Docker. Caddy gets and renews the HTTPS certificate. The database is
-Neon. The worker carries out runs: it starts Agent37 sandboxes and calls Venice for our models.
+Postgres on the same server. The worker carries out runs: it starts Agent37 sandboxes and calls Venice for our models.
 
 ```
 browser → Caddy (:443) → app (Next.js) ──┐
-                                         ├─→ Neon (data, and the job queue)
+                                         ├─→ Postgres (data, and the job queue)
                          worker ─────────┘
                            └─→ Agent37 sandbox, Venice, GitHub
 ```
@@ -22,8 +22,7 @@ worker picks it up at once. No other service is needed.
 - A VPS with Docker and the Compose plugin. 2 GB of memory runs the app; building the image on the
   server needs about 4 GB (or use the prebuilt images, step 4b).
 - A DNS `A` (and `AAAA` if you have IPv6) record for `code.prefill.here` pointing at the server.
-- A Neon project and its **direct** connection string (pooling off, `?sslmode=require`). The worker
-  listens for new jobs, which needs a direct connection.
+- Nothing extra for the database: it runs on the server (step 3). Plan an off-server copy of its backups.
 - A Venice API key and an Agent37 API key, each with some balance.
 - A GitHub OAuth app and a GitHub App, both pointed at `https://code.prefill.here`.
 
@@ -54,7 +53,9 @@ cp .env.production.example .env.production && chmod 600 .env.production
 ## 3. Fill in `.env.production`
 
 - `NEXT_PUBLIC_APP_URL=https://code.prefill.here`, `SITE_ADDRESS=code.prefill.here`
-- `DATABASE_URL`: the Neon **direct** URL. Leave `POSTGRES_PASSWORD` empty.
+- Database: `COMPOSE_PROFILES=db`, a new `POSTGRES_PASSWORD` (`openssl rand -hex 24`) and
+  `DATABASE_URL=postgres://nullfuse:<that password>@postgres:5432/nullfuse`. The password is set when
+  the database is first created; changing it later needs `ALTER USER` as well.
 - `BETTER_AUTH_SECRET` and `ENV_ENCRYPTION_KEY`: new values, `openssl rand -base64 32` each.
   `ENV_ENCRYPTION_KEY` must be the same value the worker gets, and must never change once there is data.
 - The `GITHUB_*` values from your OAuth app and GitHub App.
@@ -129,6 +130,37 @@ last saved commit.
 - OAuth app callback: `https://code.prefill.here/api/auth/callback/github`
 - GitHub App webhook: `https://code.prefill.here/api/webhooks/github`, with the same secret as
   `GITHUB_APP_WEBHOOK_SECRET`. Setup URL: `https://code.prefill.here/dashboard/projects`.
+
+## Database and backups
+
+Postgres runs in the `postgres` container, keeps its data in the `pgdata` volume and publishes no
+port. **Never run `docker compose down -v`: it deletes the data.**
+
+Back up every day and check that a backup restores:
+
+```bash
+printf '17 3 * * * root /opt/prefill-code/ops/backup-db.sh >> /var/log/prefill-backup.log 2>&1\n' > /etc/cron.d/prefill-backup
+```
+
+```bash
+/opt/prefill-code/ops/backup-db.sh && /opt/prefill-code/ops/restore-check.sh
+```
+
+Backups go to `/root/backups` and are kept for 14 days. They are on the same disk as the database, so
+also copy them somewhere else; from your own computer, for example:
+
+```bash
+rsync -a prefill-vps:/root/backups/ ~/prefill-backups/
+```
+
+To restore over the live database, stop the app and worker first:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.production stop app worker
+docker compose -f docker-compose.prod.yml --env-file .env.production exec -T postgres \
+  pg_restore -U nullfuse -d nullfuse --clean --if-exists --single-transaction < /root/backups/<file>.dump
+docker compose -f docker-compose.prod.yml --env-file .env.production start app worker
+```
 
 ## Updating
 

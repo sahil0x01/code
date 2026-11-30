@@ -84,11 +84,16 @@ services:
       app:
         condition: service_healthy
 
+  # Postgres on this server. Turn on with COMPOSE_PROFILES=db in .env.production. It publishes no
+  # port, so only these containers can reach it. Back it up with ops/backup-db.sh.
   postgres:
     profiles: ["db"]
     image: postgres:18
     restart: unless-stopped
     logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 1m
     environment:
       POSTGRES_USER: nullfuse
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
