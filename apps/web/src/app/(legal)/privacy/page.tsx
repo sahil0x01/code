@@ -71,16 +71,10 @@ export default function PrivacyPage() {
 			<h2>Who handles it for us</h2>
 			<ul>
 				<li>
-					<strong>Our own server</strong>, a rented virtual server, runs the
-					website and keeps its logs. <strong>Cloudflare</strong> stores run
-					recordings (R2).
-				</li>
-				<li>
-					<strong>Neon</strong> stores our database, in {site.hostingLocation}.
-				</li>
-				<li>
-					Our own server also runs the background worker that carries out
-					your tasks.
+					<strong>Our own server</strong>, a rented virtual server in{" "}
+					{site.hostingLocation}, runs the website, the database and the
+					background worker that carries out your tasks, and keeps the logs.{" "}
+					<strong>Cloudflare</strong> stores run recordings (R2).
 				</li>
 				<li>
 					<strong>Agent37</strong> provides the temporary sandbox each run works
@@ -126,6 +120,10 @@ export default function PrivacyPage() {
 					kept, holding only the numeric GitHub id.
 				</li>
 				<li>
+					Database backups: kept on our server for 14 days, so something you
+					delete can remain in a backup for up to that long.
+				</li>
+				<li>
 					Server logs: kept on our server in a few small files that are
 					overwritten as new logs come in. We keep no other copy.
 				</li>
@@ -142,8 +140,8 @@ export default function PrivacyPage() {
 
 			<h2>How we protect it</h2>
 			<p>
-				Connections to this site use HTTPS. The database accepts only encrypted
-				connections and requires a password. Tokens, keys and project variables
+				Connections to this site use HTTPS. The database cannot be reached from
+				the internet and requires a password. Tokens, keys and project variables
 				are encrypted before they are stored. Each run works in its own sandbox,
 				which is deleted when the run ends. We keep only what is listed here.
 			</p>
