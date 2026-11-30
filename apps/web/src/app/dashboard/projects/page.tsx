@@ -27,12 +27,17 @@ export default async function ProjectsPage({
 				description="GitHub repositories the agent can work on."
 				actions={
 					installations.length > 0 ? (
-						<Link
-							href="/dashboard/projects/new"
-							className={buttonClass("secondary")}
-						>
-							Add repositories
-						</Link>
+						<>
+							<Link
+								href="/dashboard/projects/new"
+								className={buttonClass("secondary")}
+							>
+								Add repositories
+							</Link>
+							<Link href="/dashboard/projects/create" className={buttonClass()}>
+								New repository
+							</Link>
+						</>
 					) : null
 				}
 			/>

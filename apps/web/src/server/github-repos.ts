@@ -1,5 +1,5 @@
 import "server-only";
-import { getInstallationOctokit } from "@/lib/github-app";
+import { freshInstallationOctokit, getInstallationOctokit } from "@/lib/github-app";
 
 export type InstallationRepo = {
 	id: number;
@@ -26,4 +26,29 @@ export async function listInstallationRepos(
 			isPrivate: repo.private,
 		}))
 		.sort((a, b) => a.fullName.localeCompare(b.fullName));
+}
+
+/** Creates a repository with a first commit, since a run needs a branch to start from. */
+export async function createInstallationRepo(
+	account: { installationId: number; login: string; type: "User" | "Organization" },
+	repo: { name: string; description: string; isPrivate: boolean },
+): Promise<InstallationRepo> {
+	const octokit = await freshInstallationOctokit(account.installationId);
+	const body = {
+		name: repo.name,
+		description: repo.description,
+		private: repo.isPrivate,
+		auto_init: true,
+	};
+	const { data } =
+		account.type === "Organization"
+			? await octokit.rest.repos.createInOrg({ org: account.login, ...body })
+			: await octokit.rest.repos.createForAuthenticatedUser(body);
+
+	return {
+		id: data.id,
+		fullName: data.full_name,
+		defaultBranch: data.default_branch,
+		isPrivate: data.private,
+	};
 }

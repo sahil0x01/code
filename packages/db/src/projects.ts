@@ -63,9 +63,9 @@ export async function upsertProjects(
 	installationId: number,
 	repos: ProjectInput[],
 ) {
-	if (repos.length === 0) return;
+	if (repos.length === 0) return [];
 
-	await db
+	return db
 		.insert(project)
 		.values(repos.map((repo) => ({ userId, installationId, ...repo })))
 		.onConflictDoUpdate({
@@ -77,7 +77,8 @@ export async function upsertProjects(
 				isPrivate: sql`excluded.is_private`,
 				updatedAt: new Date(),
 			},
-		});
+		})
+		.returning({ id: project.id });
 }
 
 export async function disconnectProjects(

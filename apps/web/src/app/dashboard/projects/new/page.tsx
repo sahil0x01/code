@@ -2,6 +2,7 @@ import { listInstallations, listProjects } from "@nullfuse/db";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { buttonClass } from "@/components/ui/styles";
 import { db } from "@/server/db";
 import {
 	listInstallationRepos,
@@ -42,6 +43,14 @@ export default async function NewProjectPage({
 				crumb={{ href: "/dashboard/projects", label: "Projects" }}
 				title="Add repositories"
 				description="Pick the repositories the agent can work on."
+				actions={
+					<Link
+						href={`/dashboard/projects/create?installation=${selected.id}`}
+						className={buttonClass("secondary")}
+					>
+						New repository
+					</Link>
+				}
 			/>
 
 			{installations.length > 1 ? (
