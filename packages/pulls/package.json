@@ -1,21 +1,19 @@
 {
-  "name": "@nullfuse/connectors",
+  "name": "@nullfuse/pulls",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./limits": "./src/limits.ts",
-    "./pulls": "./src/pulls/index.ts",
-    "./pulls/status": "./src/pulls/pr.ts"
+    "./status": "./src/pr.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
-    "@nullfuse/db": "workspace:*",
-    "zod": "^4.6.7"
+    "@nullfuse/db": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

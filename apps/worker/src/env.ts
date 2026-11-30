@@ -38,10 +38,7 @@ const schema = z.object({
 	R2_SECRET_ACCESS_KEY: z.string().optional(),
 	// For self-hosting: lets users add a model server on your own network.
 	ALLOW_PRIVATE_MODEL_URLS: z.stringbool().default(false),
-	// To answer tasks sent from these tools. Slack and GitHub need nothing here.
-	DISCORD_BOT_TOKEN: z.string().min(1).optional(),
-	TELEGRAM_BOT_TOKEN: z.string().min(1).optional(),
-	// Where the web app lives, to link to it from pull requests and replies.
+	// Where the web app lives, to link to it from pull requests.
 	APP_URL: z.url().optional(),
 });
 

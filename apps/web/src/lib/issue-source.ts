@@ -1,5 +1,5 @@
 import type { Issue, IssueSummary } from "./issue";
-import { splitRepo } from "@nullfuse/connectors/pulls";
+import { splitRepo } from "@nullfuse/pulls";
 
 type Repo = { owner: string; repo: string };
 

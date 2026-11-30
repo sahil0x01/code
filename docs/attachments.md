@@ -21,5 +21,5 @@ The file type comes from the contents, not the name. Files are stored in Postgre
 chat's owner, deleted with the chat or account, and sent to the model provider. At most 12 MB of files go
 into one model request, newest first.
 
-Not built: attachments from GitHub, Slack, Discord or Telegram, a removal period, and images or audio as
+Not built: attachments from outside the web app, a removal period, and images or audio as
 output.

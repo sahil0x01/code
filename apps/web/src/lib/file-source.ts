@@ -1,4 +1,4 @@
-import { errorStatus, splitRepo } from "@nullfuse/connectors/pulls";
+import { errorStatus, splitRepo } from "@nullfuse/pulls";
 
 const MAX_PATHS = 20_000;
 /** Bigger files are not opened in the browser. */

@@ -1,4 +1,4 @@
-import { MAX_MESSAGE_LENGTH } from "@nullfuse/connectors/limits";
+import { MAX_MESSAGE_LENGTH } from "@nullfuse/pulls/limits";
 import { parseOwnModelKey } from "@nullfuse/models/providers";
 
 export const MODELS = [

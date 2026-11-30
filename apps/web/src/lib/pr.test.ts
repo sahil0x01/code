@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { summarizeChecks } from "@nullfuse/connectors/pulls/status";
+import { summarizeChecks } from "@nullfuse/pulls/status";
 import { handlePull, type PullDeps } from "./pr-handler";
-import { failureReport, loadPull, mergePull, type PullClient } from "@nullfuse/connectors/pulls";
+import { failureReport, loadPull, mergePull, type PullClient } from "@nullfuse/pulls";
 
 const SHA = "b".repeat(40);
 const httpError = (status: number) => Object.assign(new Error(`HTTP ${status}`), { status });

@@ -14,7 +14,7 @@ import { PullComments } from "@/components/dashboard/pull-comments";
 import { Disclosure } from "@/components/ui/disclosure";
 import { IconButton } from "@/components/ui/icon-button";
 import { buttonClass } from "@/components/ui/styles";
-import { type CheckState, type PullResponse, type PullStatus, summarizeChecks } from "@nullfuse/connectors/pulls/status";
+import { type CheckState, type PullResponse, type PullStatus, summarizeChecks } from "@nullfuse/pulls/status";
 import { Busy, PixelLoader } from "@/components/ui/loading";
 import type { CommentsResponse } from "@/lib/comments";
 
