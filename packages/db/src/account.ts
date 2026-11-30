@@ -91,6 +91,7 @@ export async function exportAccountData(db: Db, userId: string) {
 			testCommand: project.testCommand,
 			startCommand: project.startCommand,
 			appPort: project.appPort,
+			webAccess: project.webAccess,
 		})
 		.from(project)
 		.where(eq(project.userId, userId));
@@ -170,6 +171,7 @@ export async function exportAccountData(db: Db, userId: string) {
 			outputTokens: run.outputTokens,
 			modelCost: run.modelCost,
 			sandboxCost: run.sandboxCost,
+			webCost: run.webCost,
 			updateBase: run.updateBase,
 			planOnly: run.planOnly,
 			startedAt: run.startedAt,

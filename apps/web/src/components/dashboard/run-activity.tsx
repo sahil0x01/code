@@ -1,7 +1,8 @@
 "use client";
 
+import { WEB_TOOLS, webSources } from "@nullfuse/agent/web-format";
 import type { ActivityCall, ActivityResult, ActivityStep } from "@nullfuse/db";
-import { type ReactNode, useEffect, useRef } from "react";
+import { Fragment, type ReactNode, useEffect, useRef } from "react";
 import { Disclosure } from "@/components/ui/disclosure";
 import { formatTokens } from "@/lib/format";
 import { Markdown } from "./markdown";
@@ -17,6 +18,8 @@ const verbs: Record<string, [done: string, doing: string]> = {
 	bash: ["Ran", "Preparing a command"],
 	task: ["Asked a helper to", "Asking a helper"],
 	check_app: ["Checked the app", "Preparing a browser check"],
+	web_search: ["Searched the web", "Searching the web"],
+	fetch_url: ["Read the page", "Reading a page"],
 };
 
 const mark = { working: "blink bg-blue", failed: "bg-red" } as const;
@@ -79,6 +82,30 @@ function ToolCall({ call, result }: { call: ActivityCall; result: ActivityResult
 	);
 }
 
+/** The pages a web search or page read brought back, as links. */
+function Sources({ result }: { result: ActivityResult }) {
+	const sources = result.isError ? [] : webSources(result.preview);
+	if (sources.length === 0) return null;
+	return (
+		<ul aria-label="Sources" className="flex flex-col gap-1 pl-4 text-xs">
+			{sources.map((source, index) => (
+				// The same page can come back twice, so the position is part of the key.
+				<li key={`${index}:${source.url}`} className="min-w-0 truncate">
+					<a
+						href={source.url}
+						target="_blank"
+						rel="noreferrer nofollow"
+						className="text-muted underline hover:text-foreground"
+					>
+						{source.title || source.url}
+					</a>
+					<span className="font-mono text-subtle"> {URL.parse(source.url)?.hostname}</span>
+				</li>
+			))}
+		</ul>
+	);
+}
+
 function Reply({ text, live }: { text: string; live: boolean }) {
 	const shown = useSmoothText(text, live);
 	return <Markdown text={shown} />;
@@ -123,9 +150,16 @@ export function RunActivity({ chatId, runId, active, running, steps, summary }: 
 									<Thought text={reasoning} tokens={step?.reasoningTokens ?? 0} live={writing !== null && !writing.text} />
 								)}
 								{step && step.text && step.calls.length > 0 && <Markdown text={step.text} />}
-								{step?.calls.map((call) => (
-									<ToolCall key={call.id} call={call} result={step.results.find((r) => r.id === call.id)} />
-								))}
+								{step?.calls.map((call) => {
+									const result = step.results.find((r) => r.id === call.id);
+									const web = (WEB_TOOLS as readonly string[]).includes(call.name);
+									return (
+										<Fragment key={call.id}>
+											<ToolCall call={call} result={result} />
+											{web && result && <Sources result={result} />}
+										</Fragment>
+									);
+								})}
 								{writing?.tool && (
 									<p className="flex items-center gap-2 pl-4 font-mono text-xs text-muted">
 										<Pixel state="working" />

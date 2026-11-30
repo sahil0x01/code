@@ -210,6 +210,8 @@ export const project = pgTable(
 		// How to run the app for a verification recording, and the port it listens on.
 		startCommand: text("start_command"),
 		appPort: integer("app_port"),
+		// Whether the agent may search the web and read pages while working on this project.
+		webAccess: boolean("web_access").notNull().default(true),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -440,6 +442,8 @@ export const run = pgTable(
 		// Estimates from list prices, in millionths of a dollar.
 		modelCost: integer("model_cost").notNull().default(0),
 		sandboxCost: integer("sandbox_cost").notNull().default(0),
+		// Web searches and pages read, at the provider's list price, in millionths of a dollar.
+		webCost: integer("web_cost").notNull().default(0),
 		// How long sandboxes ran for this run, which is what runtime credits are charged on.
 		sandboxMs: bigint("sandbox_ms", { mode: "number" }).notNull().default(0),
 		// Credits set aside when the run started, in millionths of a dollar.
@@ -547,6 +551,7 @@ export const dailyStats = pgTable("daily_stats", {
 	// Estimates from list prices, in millionths of a dollar.
 	modelCost: total("model_cost"),
 	sandboxCost: total("sandbox_cost"),
+	webCost: total("web_cost"),
 	// Finished runs whose test command ran, and those where it passed.
 	runsVerified: count("runs_verified"),
 	runsVerifiedPassed: count("runs_verified_passed"),

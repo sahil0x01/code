@@ -14,6 +14,17 @@ export { foldersAbove } from "./guidance";
 export { imageShelf } from "./image-shelf";
 export { readSkills, type Skill, skillInstructions } from "./skills";
 export { withFallback } from "./fallback";
+export { webTools, type WebToolsOptions } from "./tools/web";
+export {
+	parallelWeb,
+	type SearchInput,
+	type SearchResult,
+	WEB_FETCH_COST,
+	WEB_SEARCH_COST,
+	type WebClient,
+	type WebPage,
+} from "./web";
+export { WEB_TOOLS, type WebSource, webSources } from "./web-format";
 export { readProjectRules } from "./rules";
 export {
 	createPlatformModel,

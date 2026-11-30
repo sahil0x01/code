@@ -6,6 +6,8 @@ const schema = z.object({
 	GITHUB_APP_PRIVATE_KEY_BASE64: z.string().min(1),
 	ENV_ENCRYPTION_KEY: z.string().min(1),
 	VENICE_API_KEY: z.string().min(1),
+	// The agent can search the web and read pages only when this is set.
+	PARALLEL_API_KEY: z.string().min(1).optional(),
 	RUN_AUTHOR_NAME: z.string().min(1).default("Prefill Code"),
 	// .invalid is reserved, so this can never be mistaken for a real address.
 	RUN_AUTHOR_EMAIL: z.string().min(1).default("code@prefill.invalid"),

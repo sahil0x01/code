@@ -38,7 +38,7 @@ export default async function CreditsPage() {
 
 			<SettingsSection
 				title="How runs are charged"
-				description="Our models cost what Venice charges us plus 20%. Every run, also on your own model, pays $0.30 an hour for its machine, by the minute. A run stops when your credits run out."
+				description="Our models cost what Venice charges us plus 20%. Every run, also on your own model, pays $0.30 an hour for its machine, by the minute. When the agent uses the web, each search or page read costs 0.12 credits. A run stops when your credits run out."
 			>
 				{entries.length === 0 ? (
 					<p className="text-sm text-muted">Nothing yet.</p>

@@ -59,6 +59,7 @@ export async function refreshDailyStats(db: Db, from: string, to: string) {
 				sum(cached_input_tokens)::bigint as cached_input_tokens,
 				sum(model_cost)::bigint as model_cost,
 				sum(sandbox_cost)::bigint as sandbox_cost,
+				sum(web_cost)::bigint as web_cost,
 				count(*) filter (where verification is not null)::int as verified,
 				count(*) filter (
 					where (verification->>'exitCode')::int = 0
@@ -85,7 +86,7 @@ export async function refreshDailyStats(db: Db, from: string, to: string) {
 			day, users_joined, active_users, projects_connected, chats_started,
 			runs_started, runs_succeeded, runs_failed, runs_cancelled, agent_seconds,
 			steps, tool_calls, file_edits, input_tokens, output_tokens, cached_input_tokens,
-			model_cost, sandbox_cost, runs_verified, runs_verified_passed,
+			model_cost, sandbox_cost, web_cost, runs_verified, runs_verified_passed,
 			pull_requests_opened, pull_requests_merged, lines_added, lines_removed, updated_at
 		)
 		select days.day,
@@ -95,7 +96,7 @@ export async function refreshDailyStats(db: Db, from: string, to: string) {
 			coalesce(steps.n, 0), coalesce(steps.tool_calls, 0), coalesce(finished.file_edits, 0),
 			coalesce(finished.input_tokens, 0), coalesce(finished.output_tokens, 0),
 			coalesce(finished.cached_input_tokens, 0),
-			coalesce(finished.model_cost, 0), coalesce(finished.sandbox_cost, 0),
+			coalesce(finished.model_cost, 0), coalesce(finished.sandbox_cost, 0), coalesce(finished.web_cost, 0),
 			coalesce(finished.verified, 0), coalesce(finished.passed, 0),
 			coalesce(opened.n, 0), coalesce(merged.n, 0), coalesce(merged.added, 0), coalesce(merged.removed, 0),
 			now()
@@ -126,6 +127,7 @@ export async function refreshDailyStats(db: Db, from: string, to: string) {
 			cached_input_tokens = excluded.cached_input_tokens,
 			model_cost = excluded.model_cost,
 			sandbox_cost = excluded.sandbox_cost,
+			web_cost = excluded.web_cost,
 			runs_verified = excluded.runs_verified,
 			runs_verified_passed = excluded.runs_verified_passed,
 			pull_requests_opened = excluded.pull_requests_opened,
@@ -255,6 +257,7 @@ export type UserStats = {
 		reasoningTokens: number;
 		modelCost: number;
 		sandboxCost: number;
+		webCost: number;
 		runsVerified: number;
 		runsVerifiedPassed: number;
 		pullRequestsOpened: number;
@@ -290,6 +293,7 @@ export async function getUserStats(db: Db, userId: string, days = 30, now = new 
 				coalesce(sum(reasoning_tokens), 0)::float8 as "reasoningTokens",
 				coalesce(sum(model_cost), 0)::float8 as "modelCost",
 				coalesce(sum(sandbox_cost), 0)::float8 as "sandboxCost",
+				coalesce(sum(web_cost), 0)::float8 as "webCost",
 				count(*) filter (where verification is not null)::int as "runsVerified",
 				count(*) filter (
 					where (verification->>'exitCode')::int = 0

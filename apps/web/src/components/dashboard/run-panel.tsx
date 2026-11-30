@@ -120,6 +120,7 @@ export function RunPanel({
 }) {
 	const active = run.status === "queued" || run.status === "running";
 	const detail = (count: number, note: string) => (count > 0 ? ` (${formatTokens(count)} ${note})` : "");
+	const cost = run.modelCost + run.sandboxCost + run.webCost;
 	const facts = [
 		steps.length > 0 && `${steps.length} ${steps.length === 1 ? "step" : "steps"}`,
 		run.startedAt && durationSince(run.startedAt, run.finishedAt),
@@ -127,7 +128,7 @@ export function RunPanel({
 			`${formatTokens(run.inputTokens)} in${detail(run.cachedInputTokens, "cached")}`,
 		run.outputTokens > 0 &&
 			`${formatTokens(run.outputTokens)} out${detail(run.reasoningTokens, "thinking")}`,
-		run.modelCost + run.sandboxCost > 0 && `about ${formatCost(run.modelCost + run.sandboxCost)}`,
+		cost > 0 && `about ${formatCost(cost)}`,
 		run.planOnly && "plan only",
 		`${run.modelLabel ? `${run.modelLabel} (your key)` : run.model} · thinking ${run.reasoning}`,
 	].filter(Boolean);

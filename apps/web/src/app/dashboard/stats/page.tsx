@@ -100,10 +100,16 @@ export default async function UserStatsPage() {
 				<StatGrid>
 					<StatTile label="Models" value={formatMicroDollars(totals.modelCost)} />
 					<StatTile label="Sandboxes" value={formatMicroDollars(totals.sandboxCost)} />
-					<StatTile label="Total" value={formatMicroDollars(totals.modelCost + totals.sandboxCost)} />
+					<StatTile label="Web" value={formatMicroDollars(totals.webCost)} />
+					<StatTile
+						label="Total"
+						value={formatMicroDollars(totals.modelCost + totals.sandboxCost + totals.webCost)}
+					/>
 					<StatTile
 						label="Per run"
-						value={formatMicroDollars((totals.modelCost + totals.sandboxCost) / totals.runsStarted)}
+						value={formatMicroDollars(
+							(totals.modelCost + totals.sandboxCost + totals.webCost) / totals.runsStarted,
+						)}
 					/>
 				</StatGrid>
 				<p className="text-xs text-subtle">

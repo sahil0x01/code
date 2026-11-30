@@ -91,6 +91,7 @@ export default async function ProjectPage({
 						startCommand: project.startCommand ?? "",
 						appPort: project.appPort?.toString() ?? "",
 					})}
+					webAccess={project.webAccess}
 					suggested={suggestion !== null}
 				/>
 			</section>

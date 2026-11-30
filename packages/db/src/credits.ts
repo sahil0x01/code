@@ -16,9 +16,10 @@ export const RUNTIME_HOLD = 30 * RUNTIME_PER_MINUTE;
 export const toCredits = (micros: number) => micros / MICROS_PER_CREDIT;
 export const fromCredits = (credits: number) => Math.round(credits * MICROS_PER_CREDIT);
 
-/** What a run costs its user so far. Runs on the user's own model pay only for runtime. */
+/** What a run costs its user so far. Runs on the user's own model do not pay us for the model. */
 export const runCharge = sql<number>`(
 	case when ${run.model} like 'own:%' then 0 else ceil(${run.modelCost} * ${sql.raw(String(MODEL_MARKUP))}) end
+	+ ceil(${run.webCost} * ${sql.raw(String(MODEL_MARKUP))})
 	+ case when ${run.sandboxMs} > 0 then greatest(1, ceil(${run.sandboxMs} / 60000.0)) * ${sql.raw(String(RUNTIME_PER_MINUTE))} else 0 end
 )::bigint`;
 
@@ -68,6 +69,46 @@ export async function settleRuns(db: Conn, where: { runIds: string[] } | "all") 
 /** Locks the user's credits, so two holds cannot both spend the same balance. */
 export async function lockCredits(tx: Tx, userId: string) {
 	await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`credits:${userId}`}))`);
+}
+
+/**
+ * Adds the price of a web search or page read to a running run, before the call is made.
+ * False when the run has moved on, or when `limited` and the user's credits cannot cover it.
+ */
+export function chargeWeb(
+	db: Db,
+	input: { runId: string; userId: string; attempt: number; cost: number; limited: boolean },
+) {
+	const { runId, userId, attempt, cost } = input;
+	return db.transaction(async (tx) => {
+		const mine = and(eq(run.id, runId), eq(run.status, "running"), eq(run.attempts, attempt));
+		// Run first, then credits: the same order as a claim.
+		const [current] = await tx.select({ webCost: run.webCost }).from(run).where(mine).for("update");
+		if (!current) return false;
+		if (input.limited) {
+			await lockCredits(tx, userId);
+			const [row] = await tx.select({ charge: runCharge }).from(run).where(eq(run.id, runId));
+			const left = (await availableCredits(tx, userId, runId)) - Number(row?.charge ?? 0);
+			const more =
+				Math.ceil((current.webCost + cost) * MODEL_MARKUP) - Math.ceil(current.webCost * MODEL_MARKUP);
+			if (left < more) return false;
+		}
+		await tx
+			.update(run)
+			.set({ webCost: current.webCost + cost, updatedAt: new Date() })
+			.where(mine);
+		return true;
+	});
+}
+
+/** Takes back the price of a call that failed. Does nothing once the run has been charged. */
+export async function refundWeb(db: Db, runId: string, cost: number) {
+	await db
+		.update(run)
+		.set({ webCost: sql`greatest(${run.webCost} - ${cost}, 0)` })
+		.where(
+			and(eq(run.id, runId), sql`not exists (select 1 from ${creditEntry} where ${creditEntry.runId} = ${run.id})`),
+		);
 }
 
 export async function addCredits(

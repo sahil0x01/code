@@ -322,6 +322,7 @@ export function listRuns(db: Db, userId: string, chatId: string) {
 			outputTokens: run.outputTokens,
 			modelCost: run.modelCost,
 			sandboxCost: run.sandboxCost,
+			webCost: run.webCost,
 			startedAt: run.startedAt,
 			finishedAt: run.finishedAt,
 			createdAt: run.createdAt,

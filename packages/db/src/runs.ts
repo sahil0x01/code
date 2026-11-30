@@ -390,6 +390,7 @@ export type RunContext = {
 		fullName: string;
 		installationId: number | null;
 		installCommand: string | null;
+		webAccess: boolean;
 		testCommand: string | null;
 		startCommand: string | null;
 		appPort: number | null;
@@ -431,6 +432,7 @@ export async function loadRunContext(db: Db, runId: string): Promise<RunContext 
 				fullName: project.fullName,
 				installationId: project.installationId,
 				installCommand: project.installCommand,
+				webAccess: project.webAccess,
 				testCommand: project.testCommand,
 				startCommand: project.startCommand,
 				appPort: project.appPort,
@@ -517,6 +519,7 @@ export async function getRunProgress(db: Db, runId: string) {
 			inputTokens: run.inputTokens,
 			outputTokens: run.outputTokens,
 			modelCost: run.modelCost,
+			webCost: run.webCost,
 			changedFiles: run.changedFiles,
 		})
 		.from(run)
@@ -528,7 +531,8 @@ export async function getRunProgress(db: Db, runId: string) {
 	return {
 		steps,
 		tokens: (row?.inputTokens ?? 0) + (row?.outputTokens ?? 0),
-		cost: row?.modelCost ?? 0,
+		// What counts against the run's spending cap.
+		cost: (row?.modelCost ?? 0) + (row?.webCost ?? 0),
 		changedFiles: row?.changedFiles ?? [],
 	};
 }
@@ -847,7 +851,7 @@ export async function listRunActivity(
 					jsonb_build_object(
 						'id', t.c->>'id',
 						'name', t.c->>'name',
-						'label', left(coalesce(t.c->'input'->>'path', t.c->'input'->>'command', t.c->'input'->>'pattern', (t.c->'input'->>'kind') || ': ' || (t.c->'input'->>'prompt'), ''), 160)
+						'label', left(coalesce(t.c->'input'->>'path', t.c->'input'->>'command', t.c->'input'->>'pattern', t.c->'input'->>'query', t.c->'input'->>'url', (t.c->'input'->>'kind') || ': ' || (t.c->'input'->>'prompt'), ''), 160)
 					) order by t.ord
 				)
 				from jsonb_array_elements(${runStep.toolCalls}) with ordinality as t(c, ord)
@@ -857,7 +861,8 @@ export async function listRunActivity(
 					jsonb_build_object(
 						'id', t.c->>'id',
 						'isError', (t.c->>'isError')::boolean,
-						'preview', left(t.c->>'output', 400)
+						-- A web result starts with its links, which the page shows.
+						'preview', left(t.c->>'output', case when t.c->>'name' in ('web_search', 'fetch_url') then 3000 else 400 end)
 					) order by t.ord
 				)
 				from jsonb_array_elements(${runStep.toolResults}) with ordinality as t(c, ord)
