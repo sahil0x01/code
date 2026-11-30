@@ -2,6 +2,7 @@
 
 import { useActionState, useId } from "react";
 import { saveEnvVar, type SetupState } from "@/actions/project-setup";
+import { Busy } from "@/components/ui/loading";
 import { buttonClass, field } from "@/components/ui/styles";
 
 const initialState: SetupState = { status: "idle" };
@@ -54,7 +55,7 @@ export function EnvVarForm({ projectId }: { projectId: string }) {
 					disabled={pending}
 					className={buttonClass()}
 				>
-					{pending ? "Saving..." : "Save variable"}
+					{pending ? <Busy>Saving...</Busy> : "Save variable"}
 				</button>
 				{state.status === "success" && (
 					<output className="text-sm text-green">Saved.</output>

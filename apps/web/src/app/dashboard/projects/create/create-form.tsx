@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 import { createProject, type CreateState } from "@/actions/projects";
+import { Busy } from "@/components/ui/loading";
 import { buttonClass, field } from "@/components/ui/styles";
 
 type Props = { installationId: number; accountLogin: string };
@@ -105,7 +106,7 @@ export function CreateForm({ installationId, accountLogin }: Props) {
 
 			<div className="flex flex-wrap items-center gap-3">
 				<button type="submit" disabled={pending} className={buttonClass()}>
-					{pending ? "Creating..." : "Create project"}
+					{pending ? <Busy>Creating...</Busy> : "Create project"}
 				</button>
 				{state.status === "error" && (
 					<p role="alert" className="text-sm text-red">

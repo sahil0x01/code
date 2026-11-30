@@ -11,6 +11,7 @@ import { requireSession } from "@/server/session";
 import { EnvVarForm } from "./env-var-form";
 import { SetupForm } from "./setup-form";
 import { ChatList } from "@/components/dashboard/chat-list";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export const metadata = { title: "Project setup" };
 
@@ -52,12 +53,17 @@ export default async function ProjectPage({
 				}
 				actions={
 					project.installationId !== null ? (
-						<Link
-							href={`/dashboard/chats/new?project=${project.id}`}
-							className={buttonClass("secondary")}
-						>
-							New chat
-						</Link>
+						<>
+							<Link href={`/dashboard/projects/${project.id}/files`} className={buttonClass("secondary")}>
+								Browse code
+							</Link>
+							<Link
+								href={`/dashboard/chats/new?project=${project.id}`}
+								className={buttonClass("secondary")}
+							>
+								New chat
+							</Link>
+						</>
 					) : null
 				}
 			/>
@@ -111,9 +117,9 @@ export default async function ProjectPage({
 								<form action={removeEnvVar}>
 									<input type="hidden" name="projectId" value={project.id} />
 									<input type="hidden" name="name" value={variable.name} />
-									<button type="submit" className="text-sm underline">
+									<SubmitButton className="text-sm underline" pending="Removing...">
 										Remove
-									</button>
+									</SubmitButton>
 								</form>
 							</li>
 						))}

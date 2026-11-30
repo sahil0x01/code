@@ -1,7 +1,10 @@
 "use client";
 
+import { Trash } from "pixelarticons/react/Trash.js";
 import { useActionState, useState } from "react";
 import { type ChatState, removeChat } from "@/actions/chats";
+import { IconButton } from "@/components/ui/icon-button";
+import { Busy } from "@/components/ui/loading";
 import { buttonClass } from "@/components/ui/styles";
 
 const initialState: ChatState = { status: "idle" };
@@ -12,13 +15,7 @@ export function DeleteChatButton({ chatId }: { chatId: string }) {
 
 	if (!confirming) {
 		return (
-			<button
-				type="button"
-				onClick={() => setConfirming(true)}
-				className={buttonClass("secondary", "sm")}
-			>
-				Delete chat
-			</button>
+			<IconButton icon={Trash} label="Delete chat" align="end" below onClick={() => setConfirming(true)} />
 		);
 	}
 
@@ -31,7 +28,7 @@ export function DeleteChatButton({ chatId }: { chatId: string }) {
 				disabled={pending}
 				className={buttonClass("danger", "sm")}
 			>
-				{pending ? "Deleting..." : "Delete"}
+				{pending ? <Busy>Deleting...</Busy> : "Delete"}
 			</button>
 			<button
 				type="button"

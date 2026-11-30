@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { type ChatState, retitleChat } from "@/actions/chats";
+import { Busy } from "@/components/ui/loading";
 import { PixelIcon } from "@/components/ui/pixel-icon";
 import { buttonClass, field } from "@/components/ui/styles";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -63,7 +64,7 @@ export function ChatTitle({ chatId, title }: { chatId: string; title: string }) 
 				className={`${field} h-8 min-w-0 flex-1`}
 			/>
 			<button type="submit" disabled={pending || name.trim() === ""} className={buttonClass("primary", "sm")}>
-				{pending ? "Saving..." : "Save"}
+				{pending ? <Busy>Saving...</Busy> : "Save"}
 			</button>
 			<button type="button" onClick={stop} className={buttonClass("secondary", "sm")}>
 				Cancel

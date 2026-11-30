@@ -1,8 +1,12 @@
 "use client";
 
+import { ExternalLink } from "pixelarticons/react/ExternalLink.js";
+import { Reload } from "pixelarticons/react/Reload.js";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { sendMessage } from "@/actions/chats";
+import { IconButton, IconLink } from "@/components/ui/icon-button";
+import { Busy, CardSkeleton, PixelLoader } from "@/components/ui/loading";
 import { buttonClass } from "@/components/ui/styles";
 import { MAX_MESSAGE_LENGTH } from "@/lib/chat";
 import type { Diff, DiffResponse } from "@/lib/diff";
@@ -25,6 +29,9 @@ export function ChangesPanel({ chatId, model, reasoning, refreshKey }: Props) {
 	const [error, setError] = useState<string | null>(null);
 	const [reload, setReload] = useState(0);
 	const head = useRef<string | undefined>(undefined);
+	const wanted = `${refreshKey}|${reload}`;
+	// The last request that was answered, to show when a newer one is still going.
+	const [answered, setAnswered] = useState<string>();
 
 	useEffect(() => {
 		const abort = new AbortController();
@@ -45,7 +52,9 @@ export function ChangesPanel({ chatId, model, reasoning, refreshKey }: Props) {
 				if (!abort.signal.aborted) setError("Couldn't load the changes. Check your connection.");
 			}
 		};
-		load();
+		load().then(() => {
+			if (!abort.signal.aborted) setAnswered(`${refreshKey}|${reload}`);
+		});
 		return () => abort.abort();
 	}, [chatId, refreshKey, reload]);
 
@@ -95,14 +104,17 @@ export function ChangesPanel({ chatId, model, reasoning, refreshKey }: Props) {
 						<span className="text-red">−{deletions}</span>
 					</span>
 				)}
-				<span className="ml-auto flex gap-3 font-mono text-xs text-muted">
-					<button type="button" onClick={() => setReload(reload + 1)} className="underline hover:text-foreground">
-						Refresh
-					</button>
+				<span className="ml-auto flex gap-1">
+					<IconButton
+						icon={Reload}
+						label="Refresh changes"
+						align="end"
+						below
+						busy={answered !== wanted}
+						onClick={() => setReload(reload + 1)}
+					/>
 					{view.state === "ok" && (
-						<a href={view.url} target="_blank" rel="noreferrer" className="underline hover:text-foreground">
-							GitHub ↗
-						</a>
+						<IconLink icon={ExternalLink} label="View on GitHub" align="end" below href={view.url} />
 					)}
 				</span>
 			</div>
@@ -112,7 +124,13 @@ export function ChangesPanel({ chatId, model, reasoning, refreshKey }: Props) {
 					{error}
 				</p>
 			)}
-			{view.state === "loading" && !error && <p className="text-sm text-muted">Loading changes...</p>}
+			{view.state === "loading" && !error && (
+				<>
+					<PixelLoader label="Loading changes" />
+					<CardSkeleton />
+					<CardSkeleton index={1} />
+				</>
+			)}
 			{view.state === "not_pushed" && (
 				<p className="text-sm text-muted">
 					Changes appear here once the agent saves its first work to the branch.
@@ -169,7 +187,7 @@ export function ChangesPanel({ chatId, model, reasoning, refreshKey }: Props) {
 					)}
 					<button type="button" onClick={send} disabled={sending || tooLong} className={buttonClass()}>
 						{sending
-							? "Sending..."
+							? <Busy>Sending...</Busy>
 							: `Send ${drafts.length} ${drafts.length === 1 ? "comment" : "comments"} to agent`}
 					</button>
 				</div>

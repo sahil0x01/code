@@ -2,6 +2,7 @@
 
 import { useActionState, useId } from "react";
 import { saveSetup, type SetupState } from "@/actions/project-setup";
+import { Busy } from "@/components/ui/loading";
 import { buttonClass, field } from "@/components/ui/styles";
 
 type Props = {
@@ -106,7 +107,7 @@ export function SetupForm({
 					disabled={pending}
 					className={buttonClass()}
 				>
-					{pending ? "Saving..." : "Save setup"}
+					{pending ? <Busy>Saving...</Busy> : "Save setup"}
 				</button>
 				{state.status === "success" && (
 					<output className="text-sm text-green">Saved.</output>

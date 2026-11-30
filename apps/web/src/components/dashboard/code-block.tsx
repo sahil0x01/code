@@ -3,6 +3,18 @@
 import { type CSSProperties, Fragment, useEffect, useState } from "react";
 import type { Token } from "@/lib/highlight";
 
+export function CodeTokens({ tokens }: { tokens: Token[] }) {
+	return tokens.map((token, index) => (
+		<span
+			key={index}
+			className="text-(--shiki-light) dark:text-(--shiki-dark)"
+			style={token.style as CSSProperties}
+		>
+			{token.text}
+		</span>
+	));
+}
+
 export function CodeBlock({ language, code }: { language: string; code: string }) {
 	const [done, setDone] = useState<{ code: string; lines: Token[][] }>();
 
@@ -25,15 +37,7 @@ export function CodeBlock({ language, code }: { language: string; code: string }
 				{done?.code === code
 					? done.lines.map((line, row) => (
 							<Fragment key={row}>
-								{line.map((token, index) => (
-									<span
-										key={index}
-										className="text-(--shiki-light) dark:text-(--shiki-dark)"
-										style={token.style as CSSProperties}
-									>
-										{token.text}
-									</span>
-								))}
+								<CodeTokens tokens={line} />
 								{"\n"}
 							</Fragment>
 						))

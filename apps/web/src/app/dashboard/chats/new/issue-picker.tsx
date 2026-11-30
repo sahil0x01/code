@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Spinner } from "@/components/ui/loading";
 import { PixelIcon } from "@/components/ui/pixel-icon";
 import { buttonClass, field } from "@/components/ui/styles";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -48,7 +49,7 @@ export function IssuePicker({ projectId, onPick }: Props) {
 						onClick={() => run(async () => setIssues((await get<{ issues: IssueSummary[] }>(url)).issues))}
 						className={`${buttonClass("secondary", "sm")} gap-2`}
 					>
-						<PixelIcon name="issue" />
+						{busy ? <Spinner /> : <PixelIcon name="issue" />}
 						{busy ? "Loading..." : "From an issue"}
 					</button>
 				</Tooltip>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Busy } from "@/components/ui/loading";
 import { authClient } from "@/lib/auth-client";
 
 export function SignInButton() {
@@ -28,7 +29,7 @@ export function SignInButton() {
 				disabled={pending}
 				className="pixel pressable h-10.5 bg-accent px-5 text-sm font-medium text-accent-foreground disabled:opacity-60"
 			>
-				{pending ? "Redirecting to GitHub..." : "Continue with GitHub"}
+				{pending ? <Busy>Redirecting to GitHub...</Busy> : "Continue with GitHub"}
 			</button>
 			{error && (
 				<p role="alert" className="text-sm text-red">

@@ -2,6 +2,7 @@
 
 import { useActionState, useId } from "react";
 import { saveSettings, type SettingsState } from "@/actions/settings";
+import { Busy } from "@/components/ui/loading";
 import { buttonClass, field } from "@/components/ui/styles";
 import { BrowserNotifications } from "./browser-notifications";
 import { SettingsSection } from "./section";
@@ -74,7 +75,7 @@ export function SettingsForm(props: Props) {
 
 			<div className="flex items-center gap-3">
 				<button type="submit" disabled={pending} className={buttonClass()}>
-					{pending ? "Saving..." : "Save changes"}
+					{pending ? <Busy>Saving...</Busy> : "Save changes"}
 				</button>
 				{state.status === "success" && (
 					<output className="text-sm text-green">Saved.</output>

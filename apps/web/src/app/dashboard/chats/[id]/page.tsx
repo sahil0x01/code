@@ -17,12 +17,14 @@ import { AutoRefresh } from "@/components/dashboard/auto-refresh";
 import { ChangesPanel } from "@/components/dashboard/changes-panel";
 import { ChatThread } from "@/components/dashboard/chat-thread";
 import { ChatWorkspace } from "@/components/dashboard/chat-workspace";
+import { FileBrowser } from "@/components/dashboard/file-browser";
 import { MarkSeen } from "@/components/dashboard/mark-seen";
 import { Markdown } from "@/components/dashboard/markdown";
 import { PullBar } from "@/components/dashboard/pull-bar";
 import { RunPanel } from "@/components/dashboard/run-panel";
 import { Disclosure } from "@/components/ui/disclosure";
 import { buttonClass } from "@/components/ui/styles";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { DEFAULT_MODEL_ID, DEFAULT_REASONING, isModelId } from "@/lib/chat";
 import { formatCost } from "@/lib/format";
 import { db } from "@/server/db";
@@ -259,9 +261,9 @@ export default async function ChatPage({
 						{chat.connected && !chat.merged && unfinished.length === 0 && runs.at(-1)?.planOnly && runs.at(-1)?.status === "succeeded" && !modelRemoved && (
 							<form action={approvePlan} className="mt-6 flex flex-wrap items-center gap-3">
 								<input type="hidden" name="chatId" value={chat.id} />
-								<button type="submit" className={buttonClass()}>
+								<SubmitButton className={buttonClass()} pending="Starting...">
 									Approve and build
-								</button>
+								</SubmitButton>
 								<span className="text-sm text-muted">Or reply to change the plan, with the plan option on.</span>
 							</form>
 						)}
@@ -331,6 +333,15 @@ export default async function ChatPage({
 							/>
 						</div>
 					</>
+				}
+				files={
+					<FileBrowser
+						key={chat.id}
+						chat
+						projectId={chat.projectId}
+						branch={chat.workingBranch}
+						refreshKey={refreshKey}
+					/>
 				}
 			/>
 		</div>

@@ -1,9 +1,11 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { StatTiles } from "@/components/dashboard/page-skeleton";
 import { Footer } from "@/components/landing/footer";
 import { Header } from "@/components/landing/header";
 import { DailyBars } from "@/components/stats/daily-bars";
 import { StatGrid, StatSection, StatTile } from "@/components/stats/stat-tile";
+import { PixelLoader } from "@/components/ui/loading";
 import { formatCount, formatDay, formatHours, formatPercent } from "@/lib/format-stats";
 import { loadPublicStats } from "@/server/public-stats";
 
@@ -113,10 +115,9 @@ async function PublicStats() {
 
 function StatsSkeleton() {
 	return (
-		<div aria-hidden="true" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-			{Array.from({ length: 8 }, (_, index) => (
-				<div key={index} className="pixel-inset h-24 animate-pulse bg-surface" />
-			))}
+		<div className="flex flex-col gap-4">
+			<PixelLoader label="Loading the numbers" />
+			<StatTiles />
 		</div>
 	);
 }

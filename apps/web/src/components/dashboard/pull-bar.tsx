@@ -1,5 +1,6 @@
 "use client";
 
+import { Reload } from "pixelarticons/react/Reload.js";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import {
@@ -11,8 +12,10 @@ import {
 } from "@/actions/pull-request";
 import { PullComments } from "@/components/dashboard/pull-comments";
 import { Disclosure } from "@/components/ui/disclosure";
+import { IconButton } from "@/components/ui/icon-button";
 import { buttonClass } from "@/components/ui/styles";
 import { type CheckState, type PullResponse, type PullStatus, summarizeChecks } from "@nullfuse/connectors/pulls/status";
+import { Busy, PixelLoader } from "@/components/ui/loading";
 import type { CommentsResponse } from "@/lib/comments";
 
 type Props = {
@@ -96,6 +99,9 @@ export function PullBar(props: Props) {
 	const [confirming, setConfirming] = useState<string | null>(null);
 	const [reload, setReload] = useState(0);
 	const [pending, startAction] = useTransition();
+	const wanted = `${refreshKey}|${reload}`;
+	// The last request that was answered, to show when a newer one is still going.
+	const [answered, setAnswered] = useState<string>();
 	const router = useRouter();
 
 	useEffect(() => {
@@ -121,7 +127,9 @@ export function PullBar(props: Props) {
 			} else {
 				again = true;
 			}
-			if (again && !abort.signal.aborted) timer = setTimeout(load, POLL_MS);
+			if (abort.signal.aborted) return;
+			if (document.visibilityState === "visible") setAnswered(`${refreshKey}|${reload}`);
+			if (again) timer = setTimeout(load, POLL_MS);
 		};
 		load();
 		return () => {
@@ -182,13 +190,13 @@ export function PullBar(props: Props) {
 							{deployment.name} ↗
 						</a>
 					))}
-				<button
-					type="button"
+				<IconButton
+					icon={Reload}
+					label="Refresh pull request"
+					below
+					busy={answered !== wanted}
 					onClick={() => setReload(reload + 1)}
-					className="font-mono text-xs text-muted underline hover:text-foreground"
-				>
-					Refresh
-				</button>
+				/>
 
 				{open && pull && (
 					<span className="ml-auto flex flex-wrap items-center gap-3">
@@ -209,7 +217,7 @@ export function PullBar(props: Props) {
 									onClick={() => act(() => startMerge({ chatId, sha: pull.headSha }))}
 									className={buttonClass("primary", "sm")}
 								>
-									{pending ? "Merging..." : plan?.label}
+									{pending ? <Busy>Merging...</Busy> : plan?.label}
 								</button>
 								{plan?.note && pull.blocker === null && (
 									<button
@@ -238,6 +246,8 @@ export function PullBar(props: Props) {
 					</span>
 				)}
 			</div>
+
+			{!pull && !error && answered === undefined && <PixelLoader label="Checking the pull request" />}
 
 			{summary && open && (
 				<Disclosure

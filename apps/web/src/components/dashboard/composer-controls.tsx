@@ -1,5 +1,6 @@
 import { isOwnModelKey, ownModelKey } from "@nullfuse/models/providers";
 import type { ComponentProps } from "react";
+import { Spinner } from "@/components/ui/loading";
 import { PixelIcon, type IconName } from "@/components/ui/pixel-icon";
 import { Tooltip } from "@/components/ui/tooltip";
 import { MODELS, REASONING_OPTIONS } from "@/lib/chat";
@@ -130,18 +131,26 @@ export function IconButton({
 	label,
 	hint,
 	tone = "primary",
+	busy = false,
 	...button
-}: ComponentProps<"button"> & { icon: IconName; label: string; hint: string; tone?: "primary" | "secondary" }) {
+}: ComponentProps<"button"> & {
+	icon: IconName;
+	label: string;
+	hint: string;
+	tone?: "primary" | "secondary";
+	busy?: boolean;
+}) {
 	return (
 		<Tooltip hint={hint} align="end">
 			<button
 				{...button}
 				aria-label={label}
+				aria-busy={busy}
 				className={`pixel pressable inline-flex size-8 items-center justify-center disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle ${
 					tone === "primary" ? "bg-accent text-accent-foreground" : "bg-surface-2 text-foreground"
 				}`}
 			>
-				<PixelIcon name={icon} />
+				{busy ? <Spinner /> : <PixelIcon name={icon} />}
 			</button>
 		</Tooltip>
 	);
