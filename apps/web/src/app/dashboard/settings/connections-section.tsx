@@ -8,6 +8,7 @@ import {
 	startTelegramLink,
 	type TelegramState,
 } from "@/actions/connections";
+import { Busy } from "@/components/ui/loading";
 import { buttonClass, field } from "@/components/ui/styles";
 import { SettingsSection } from "./section";
 
@@ -77,7 +78,7 @@ function Linked({ link, projects }: { link: LinkedAccount; projects: Project[] }
 				</label>
 				<div className="flex flex-wrap items-center gap-3">
 					<button type="submit" disabled={pending} className={buttonClass("secondary", "sm")}>
-						{pending ? "Saving..." : "Save"}
+						{pending ? <Busy>Saving...</Busy> : "Save"}
 					</button>
 					{state.status === "success" && <output className="text-sm text-green">Saved.</output>}
 					{state.status === "error" && (
@@ -105,7 +106,7 @@ function ConnectTelegram() {
 	return (
 		<form action={formAction} className="flex flex-wrap items-center gap-3">
 			<button type="submit" disabled={pending} className={buttonClass("secondary")}>
-				Connect Telegram
+				{pending ? <Busy>Connecting...</Busy> : "Connect Telegram"}
 			</button>
 			{state.status === "error" && (
 				<p role="alert" className="text-sm text-red">

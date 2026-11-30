@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { importProjects, type ImportState } from "@/actions/projects";
+import { Busy } from "@/components/ui/loading";
 import { buttonClass, field } from "@/components/ui/styles";
 import type { InstallationRepo } from "@/server/github-repos";
 
@@ -108,7 +109,7 @@ export function RepoPicker({ installationId, repos, importedIds }: Props) {
 					className={buttonClass()}
 				>
 					{pending
-						? "Importing..."
+						? <Busy>Importing...</Busy>
 						: selected.size === 0
 							? "Import"
 							: `Import ${selected.size} ${selected.size === 1 ? "repository" : "repositories"}`}

@@ -1,6 +1,7 @@
 "use client";
 
 import { type ComponentProps, useEffect, useId, useMemo, useRef, useState } from "react";
+import { PixelLoader } from "@/components/ui/loading";
 import type { FileList } from "@/lib/file-source";
 import { activeToken, applySuggestion, type Suggestion, suggestCommands, suggestFiles } from "@/lib/suggest";
 
@@ -16,7 +17,7 @@ type Props = Omit<ComponentProps<"textarea">, "value" | "onChange"> & {
 	canMerge?: boolean;
 };
 
-const none: FileList = { files: [], skills: [], partial: false };
+const none: FileList = { files: [], skills: [], partial: false, blobs: {} };
 
 function useFiles(projectId: string, branch: string, wanted: boolean) {
 	const url = `/api/projects/${projectId}/files?branch=${encodeURIComponent(branch)}`;
@@ -70,7 +71,7 @@ export function MessageBox(props: Props) {
 		token?.kind !== "file" || options.length > 0
 			? null
 			: !loaded
-				? "Loading files..."
+				? <PixelLoader label="Loading files" />
 				: loaded.failed
 					? "The files could not be listed. You can still type the path."
 					: "No file matches.";
@@ -136,7 +137,7 @@ export function MessageBox(props: Props) {
 					}`}
 				>
 					{note ? (
-						<p className="px-3 py-1.5 text-xs text-muted">{note}</p>
+						<div className="px-3 py-1.5 text-xs text-muted">{note}</div>
 					) : (
 						<div id={listId} role="listbox" aria-label={token.kind === "command" ? "Commands" : "Files"}>
 							{options.map((option, at) => (

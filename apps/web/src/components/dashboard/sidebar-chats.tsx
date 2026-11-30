@@ -1,4 +1,5 @@
 import { listChats } from "@nullfuse/db";
+import { Skeleton } from "@/components/ui/loading";
 import { db } from "@/server/db";
 import { requireSession } from "@/server/session";
 import { ChatSections } from "./chat-links";
@@ -25,9 +26,9 @@ export async function SidebarChats() {
 export function SidebarChatsSkeleton() {
 	return (
 		<div aria-hidden="true" className="flex flex-1 flex-col gap-2">
-			<div className="mx-3 h-5 animate-pulse bg-surface-2" />
-			<div className="mx-3 h-5 animate-pulse bg-surface-2" />
-			<div className="mx-3 h-5 animate-pulse bg-surface-2" />
+			<Skeleton className="mx-3 my-1.5 h-1.5" />
+			<Skeleton className="mx-3 my-1.5 h-1.5" />
+			<Skeleton className="mx-3 my-1.5 h-1.5" />
 		</div>
 	);
 }

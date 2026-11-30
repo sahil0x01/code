@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePatch } from "./diff";
-import { highlightHunks, languageFor } from "./highlight";
+import { highlightFile, highlightHunks, languageFor } from "./highlight";
 
 describe("languageFor", () => {
 	it("reads extensions and well known file names", () => {
@@ -10,6 +10,15 @@ describe("languageFor", () => {
 		expect(languageFor("main.py")).toBe("python");
 		expect(languageFor("LICENSE")).toBeNull();
 		expect(languageFor("photo.unknownext")).toBeNull();
+	});
+});
+
+describe("highlightFile", () => {
+	it("reads the language from the path and keeps one row per line", async () => {
+		const code = "FROM node:24\n\nRUN true";
+		const lines = await highlightFile("deploy/Dockerfile", code);
+		expect(lines?.map((line) => line.map((token) => token.text).join("")).join("\n")).toBe(code);
+		expect(await highlightFile("LICENSE", code)).toBeNull();
 	});
 });
 

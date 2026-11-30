@@ -55,7 +55,12 @@ function getHighlighter() {
 
 /** One block of code, such as a fence in a reply. Null when it should stay plain. */
 export async function highlightCode(name: string, code: string) {
-	const language = languageFor(`code.${name}`);
+	return highlightFile(`code.${name}`, code);
+}
+
+/** A whole file, with its language read from its path. */
+export async function highlightFile(path: string, code: string) {
+	const language = languageFor(path);
 	const lines = code.split("\n");
 	if (!language || lines.length > MAX_LINES) return null;
 	if (lines.some((line) => line.length > MAX_LINE_LENGTH)) return null;

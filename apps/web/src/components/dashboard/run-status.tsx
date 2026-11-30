@@ -22,7 +22,7 @@ export function RunStatusDot({ status }: { status: RunStatus | null }) {
 		<span
 			aria-hidden="true"
 			className={`size-2 shrink-0 ${status ? dot[status] : "bg-border"} ${
-				status === "running" ? "animate-pulse" : ""
+				status === "running" ? "blink" : ""
 			}`}
 		/>
 	);

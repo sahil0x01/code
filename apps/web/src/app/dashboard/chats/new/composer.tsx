@@ -153,6 +153,7 @@ export function Composer({ projects, initialProjectId, ownModels }: Props) {
 							type="submit"
 							disabled={pending || content.trim() === ""}
 							icon="send"
+							busy={pending}
 							label={pending ? "Starting" : "Start chat"}
 							hint="Start chat: Cmd or Ctrl + Enter"
 						/>

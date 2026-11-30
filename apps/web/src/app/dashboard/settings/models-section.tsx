@@ -3,6 +3,7 @@
 import { PROVIDERS, type ProviderId, SMALL_CONTEXT_TOKENS } from "@nullfuse/models/providers";
 import { useActionState, useId, useState } from "react";
 import { addModel, type ModelState, removeModel, testModel } from "@/actions/models";
+import { Busy } from "@/components/ui/loading";
 import { buttonClass, field } from "@/components/ui/styles";
 import { SettingsSection } from "./section";
 
@@ -49,7 +50,7 @@ function Saved({ model }: { model: SavedModel }) {
 					<form action={formAction}>
 						<input type="hidden" name="id" value={model.id} />
 						<button type="submit" disabled={pending} className={buttonClass("secondary", "sm")}>
-							{pending ? "Testing..." : "Test"}
+							{pending ? <Busy>Testing...</Busy> : "Test"}
 						</button>
 					</form>
 					<form
@@ -140,7 +141,7 @@ function AddModel({ suggestions }: { suggestions: Partial<Record<ProviderId, str
 			{input("maxRunTokens", "Token limit per run (optional)", { type: "number", min: 10_000, step: 1 })}
 			<div className="flex flex-wrap items-center gap-3">
 				<button type="submit" disabled={pending} className={buttonClass()}>
-					{pending ? "Testing..." : "Test and save"}
+					{pending ? <Busy>Testing...</Busy> : "Test and save"}
 				</button>
 				<Message state={state} done="Saved." />
 			</div>

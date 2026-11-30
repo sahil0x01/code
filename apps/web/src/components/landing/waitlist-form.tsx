@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useId } from "react";
 import { joinWaitlist, type WaitlistState } from "@/actions/waitlist";
+import { Busy } from "@/components/ui/loading";
 
 const initialState: WaitlistState = { status: "idle" };
 
@@ -52,7 +53,7 @@ export function WaitlistForm() {
 					disabled={pending}
 					className="pixel pressable h-10.5 bg-accent px-5 text-sm font-medium text-accent-foreground disabled:opacity-60"
 				>
-					{pending ? "Joining..." : "Join the waitlist"}
+					{pending ? <Busy>Joining...</Busy> : "Join the waitlist"}
 				</button>
 			</div>
 			<p className="text-xs text-muted">

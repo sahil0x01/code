@@ -106,6 +106,7 @@ export function MessageForm({
 									form={STOP_FORM}
 									disabled={running.stopping}
 									icon="stop"
+									busy={running.stopping}
 									tone="secondary"
 									label={running.stopping ? "Stopping" : "Stop"}
 									hint={running.stopping ? "Stopping..." : "Stop the run"}
@@ -115,6 +116,7 @@ export function MessageForm({
 								type="submit"
 								disabled={pending || content.trim() === ""}
 								icon="send"
+								busy={pending}
 								label={pending ? "Sending" : "Send"}
 								hint="Send: Enter. New line: Shift + Enter"
 							/>

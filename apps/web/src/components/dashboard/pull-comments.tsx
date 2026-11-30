@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Disclosure } from "@/components/ui/disclosure";
+import { PixelLoader } from "@/components/ui/loading";
 import { buttonClass } from "@/components/ui/styles";
 import type { CommentsResponse, PullComment } from "@/lib/comments";
 
@@ -39,7 +40,7 @@ export function PullComments({ chatId, disabled, onSend }: Props) {
 						{error}
 					</p>
 				)}
-				{!error && comments === null && <p className="text-sm text-muted">Loading...</p>}
+				{!error && comments === null && <PixelLoader label="Loading comments" />}
 				{comments?.length === 0 && <p className="text-sm text-muted">No comments from people yet.</p>}
 				{comments && comments.length > 0 && (
 					<>

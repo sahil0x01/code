@@ -4,6 +4,7 @@ import { Logo } from "@/components/logo";
 import { getSession } from "@/server/session";
 import { SignInButton } from "./sign-in-button";
 import Link from "next/link";
+import { PixelLoader } from "@/components/ui/loading";
 
 export const metadata = { title: "Sign in" };
 
@@ -16,7 +17,7 @@ async function RedirectIfSignedIn() {
 export default function SignInPage() {
 	return (
 		<main className="flex min-h-dvh flex-col items-center justify-center gap-8 px-4">
-			<Suspense fallback={null}>
+			<Suspense fallback={<PixelLoader label="Loading" />}>
 				<RedirectIfSignedIn />
 			</Suspense>
 			<Logo />

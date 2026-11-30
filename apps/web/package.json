@@ -22,6 +22,7 @@
     "better-auth": "^1.7.27",
     "next": "16.4.6",
     "octokit": "^5.0.5",
+    "pixelarticons": "2.4.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-markdown": "^10.1.0",
