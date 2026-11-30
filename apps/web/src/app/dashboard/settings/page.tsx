@@ -3,7 +3,8 @@ import { buttonClass } from "@/components/ui/styles";
 import { requireSession } from "@/server/session";
 import { DeleteAccount } from "./delete-account";
 import { SettingsSection } from "./section";
-import { getPreferences, listUserModels } from "@nullfuse/db";
+import { getModelSource, getPreferences, listUserModels } from "@nullfuse/db";
+import { ModelSourceSection } from "./model-source";
 import { PROVIDERS, suggestModels } from "@nullfuse/models";
 import { ModelsSection } from "./models-section";
 import { db } from "@/server/db";
@@ -13,8 +14,9 @@ export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
 	const { user } = await requireSession();
-	const [prefs, models, ...lists] = await Promise.all([
+	const [prefs, source, models, ...lists] = await Promise.all([
 		getPreferences(db, user.id),
+		getModelSource(db, user.id),
 		listUserModels(db, user.id),
 		...PROVIDERS.map(async ({ id }) => [id, await suggestModels(id)] as const),
 	]);
@@ -32,6 +34,8 @@ export default async function SettingsPage() {
 				notifyRunFinished={prefs.notifyRunFinished}
 				notifyRunFailed={prefs.notifyRunFailed}
 			/>
+
+			<ModelSourceSection source={source} hasOwnModels={models.length > 0} />
 
 			<ModelsSection
 				models={models.map(({ price, ...model }) => ({ ...model, hasPrice: price !== null }))}

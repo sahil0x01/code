@@ -1,6 +1,7 @@
 import { listInstallations, listProjects } from "@nullfuse/db";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { buttonClass } from "@/components/ui/styles";
 import { db } from "@/server/db";
@@ -25,6 +26,8 @@ export default async function NewProjectPage({
 	const selected =
 		installations.find((i) => String(i.id) === requested) ?? installations[0];
 
+	// GitHub is asked at request time only: a prefetch's prerender would abort the call.
+	await connection();
 	let repos: InstallationRepo[] | null = null;
 	try {
 		repos = await listInstallationRepos(selected.id);

@@ -13,6 +13,7 @@ import {
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonClass } from "@/components/ui/styles";
+import { isAdmin } from "@/server/admin";
 import { requireSession } from "@/server/session";
 import { SignOutButton } from "./sign-out-button";
 
@@ -65,6 +66,9 @@ export default function DashboardLayout({
 						<Suspense fallback={<DashboardNavFallback group="account" />}>
 							<DashboardNav group="account" />
 						</Suspense>
+						<Suspense fallback={null}>
+							<AdminLink />
+						</Suspense>
 						<div className="flex flex-col gap-3 border-t border-border pt-3">
 							<Suspense fallback={<div className="h-8" />}>
 								<UserCard />
@@ -85,6 +89,16 @@ export default function DashboardLayout({
 				</main>
 			</div>
 		</InboxProvider>
+	);
+}
+
+async function AdminLink() {
+	const { user } = await requireSession();
+	if (!(await isAdmin(user.id))) return null;
+	return (
+		<Link href="/dashboard/admin" className="px-3 text-sm text-muted hover:text-foreground">
+			Admin
+		</Link>
 	);
 }
 

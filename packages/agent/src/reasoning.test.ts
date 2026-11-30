@@ -1,14 +1,22 @@
-import { createDeepSeek } from "@ai-sdk/deepseek";
 import { generateText } from "ai";
 import { describe, expect, it } from "vitest";
-import { DEEPSEEK_MODEL_IDS, REASONING_LEVELS, type ReasoningLevel, reasoningOptions } from "./model";
+import {
+	createPlatformModel,
+	PLATFORM_MODEL_IDS,
+	REASONING_LEVELS,
+	type ReasoningLevel,
+	reasoningOptions,
+	toVeniceBody,
+} from "./model";
 
-// Captures what would be sent to DeepSeek, without calling it.
-async function send(modelId: string, level: ReasoningLevel) {
+// Captures what would be sent to Venice, without calling it.
+async function send(modelId: (typeof PLATFORM_MODEL_IDS)[number], level: ReasoningLevel) {
 	let body: Record<string, unknown> = {};
-	const provider = createDeepSeek({
+	let url = "";
+	const model = createPlatformModel(modelId, {
 		apiKey: "test",
-		fetch: (async (_url: string, init: { body: string }) => {
+		fetch: (async (to: string, init: { body: string }) => {
+			url = String(to);
 			body = JSON.parse(init.body);
 			return new Response(
 				JSON.stringify({
@@ -26,7 +34,7 @@ async function send(modelId: string, level: ReasoningLevel) {
 						prompt_tokens: 10,
 						completion_tokens: 5,
 						total_tokens: 15,
-						prompt_cache_hit_tokens: 4,
+						prompt_tokens_details: { cached_tokens: 4 },
 						completion_tokens_details: { reasoning_tokens: 3 },
 					},
 				}),
@@ -34,24 +42,18 @@ async function send(modelId: string, level: ReasoningLevel) {
 			);
 		}) as unknown as typeof fetch,
 	});
-	const result = await generateText({
-		model: provider.chat(modelId),
-		prompt: "hi",
-		providerOptions: reasoningOptions(level),
-	});
-	return { body, result };
+	const result = await generateText({ model, prompt: "hi", providerOptions: reasoningOptions(level) });
+	return { body, result, url };
 }
 
-describe.each(DEEPSEEK_MODEL_IDS)("reasoning on %s", (modelId) => {
-	it.each(REASONING_LEVELS)("sends the %s setting", async (level) => {
-		const { body } = await send(modelId, level);
-		if (level === "off") {
-			expect(body.thinking).toEqual({ type: "disabled" });
-			expect(body.reasoning_effort).toBeUndefined();
-		} else {
-			expect(body.thinking).toEqual({ type: "enabled" });
-			expect(body.reasoning_effort).toBe(level);
-		}
+describe.each(PLATFORM_MODEL_IDS)("reasoning on %s", (modelId) => {
+	it.each(REASONING_LEVELS)("sends the %s setting the way Venice takes it", async (level) => {
+		const { body, url } = await send(modelId, level);
+		expect(url).toBe("https://api.venice.ai/api/v1/chat/completions");
+		expect(body.thinking).toBeUndefined();
+		expect(body.venice_parameters).toEqual({ include_venice_system_prompt: false, enable_web_search: "off" });
+		const expected = level === "off" ? "none" : level === "max" && modelId === "deepseek-v4-pro" ? "high" : level;
+		expect(body.reasoning_effort).toBe(expected);
 	});
 
 	it("reports the thinking and the token breakdown", async () => {
@@ -59,5 +61,19 @@ describe.each(DEEPSEEK_MODEL_IDS)("reasoning on %s", (modelId) => {
 		expect(result.reasoningText).toBe("because");
 		expect(result.usage.inputTokenDetails.cacheReadTokens).toBe(4);
 		expect(result.usage.outputTokenDetails.reasoningTokens).toBe(3);
+	});
+});
+
+describe("toVeniceBody", () => {
+	it("leaves the effort out when none was asked for", () => {
+		expect(toVeniceBody({ model: "m" }, ["none", "high"])).toEqual({
+			model: "m",
+			venice_parameters: { include_venice_system_prompt: false, enable_web_search: "off" },
+		});
+	});
+
+	it("steps down to an effort the model takes", () => {
+		expect(toVeniceBody({ reasoning_effort: "max" }, ["none", "low", "medium", "high"]).reasoning_effort).toBe("high");
+		expect(toVeniceBody({ reasoning_effort: "medium" }, ["none", "low", "high"]).reasoning_effort).toBe("low");
 	});
 });

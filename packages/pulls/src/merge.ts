@@ -111,6 +111,9 @@ export async function stepMerge(deps: MergeDeps, chatId: string): Promise<MergeO
 			if (queued.reason === "model_removed") {
 				return stop("Not merged: the chat's model was removed. Send a message with another one.");
 			}
+			if (queued.reason === "wrong_source") {
+				return stop("Not merged: the chat's model is not from the source chosen in Settings. Send a message with another one.");
+			}
 			return "waiting";
 		}
 		await deps.enqueue({ runId: queued.runId, chatId });
@@ -178,7 +181,10 @@ export async function stepMerge(deps: MergeDeps, chatId: string): Promise<MergeO
 }
 
 /** One pass over the waiting merges. A failure in one never stops the others. */
-export async function runMerges(deps: MergeDeps, options: { olderThanMs: number; limit: number; userId?: string }) {
+export async function runMerges(
+	deps: MergeDeps,
+	options: { olderThanMs: number; limit: number; userId?: string; chatId?: string },
+) {
 	const due = await takeMergesDue(deps.db, options);
 	const failed: { chatId: string; error: string }[] = [];
 	for (const chatId of due) {

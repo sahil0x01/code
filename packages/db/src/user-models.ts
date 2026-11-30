@@ -1,6 +1,6 @@
 import { and, asc, count, eq } from "drizzle-orm";
 import type { Db } from "./index";
-import { userModel } from "./schema";
+import { userModel, userPreference } from "./schema";
 
 export const MAX_USER_MODELS = 20;
 
@@ -55,10 +55,20 @@ export async function markUserModelTested(db: Db, userId: string, id: string) {
 		.where(and(eq(userModel.id, id), eq(userModel.userId, userId)));
 }
 
-export async function deleteUserModel(db: Db, userId: string, id: string) {
-	const rows = await db
-		.delete(userModel)
-		.where(and(eq(userModel.id, id), eq(userModel.userId, userId)))
-		.returning({ id: userModel.id });
-	return rows.length > 0;
+/** Removing the last model switches the user back to credits, since own keys need one. */
+export function deleteUserModel(db: Db, userId: string, id: string) {
+	return db.transaction(async (tx) => {
+		const rows = await tx
+			.delete(userModel)
+			.where(and(eq(userModel.id, id), eq(userModel.userId, userId)))
+			.returning({ id: userModel.id });
+		const [left] = await tx.select({ n: count() }).from(userModel).where(eq(userModel.userId, userId));
+		if ((left?.n ?? 0) === 0) {
+			await tx
+				.update(userPreference)
+				.set({ modelSource: "credits", updatedAt: new Date() })
+				.where(eq(userPreference.userId, userId));
+		}
+		return rows.length > 0;
+	});
 }

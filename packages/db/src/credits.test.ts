@@ -1,0 +1,208 @@
+import { randomInt } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { afterAll, describe, expect, it } from "vitest";
+import { connect, Fixtures } from "../test/fixtures";
+import {
+	account,
+	addCredits,
+	addInvite,
+	addMessage,
+	addSandboxCost,
+	addRunUsage,
+	availableCredits,
+	cancelRun,
+	claimRun,
+	createChat,
+	creditBalance,
+	deleteUninvitedUser,
+	finishRun,
+	githubIdOf,
+	grantFreeCredits,
+	isInvited,
+	listCreditEntries,
+	listInvites,
+	listUsersWithCredits,
+	listWaitlist,
+	OUT_OF_CREDITS,
+	revokeInvite,
+	run,
+	session,
+	settleRuns,
+	sweepStaleRuns,
+	user,
+} from "./index";
+
+const db = connect();
+const fixtures = new Fixtures(db);
+
+afterAll(async () => {
+	await fixtures.cleanup();
+	await db.$client.end();
+});
+
+const hold = (own: boolean) => (own ? 150_000 : 6_150_000);
+
+async function chatFor(userId: string, model = "deepseek-flash") {
+	const projectId = await fixtures.project(userId);
+	const result = await createChat(db, { userId, projectId, baseBranch: "main", model, content: "Go" });
+	if (!result.ok) throw new Error(result.reason);
+	return result;
+}
+
+describe("credits", () => {
+	it("refuses new messages once nothing is left", async () => {
+		const userId = await fixtures.user({ credits: 0 });
+		const projectId = await fixtures.project(userId);
+		const result = await createChat(db, { userId, projectId, baseBranch: "main", model: "deepseek-flash", content: "Go" });
+		expect(result).toEqual({ ok: false, reason: "no_credits" });
+	});
+
+	it("holds credits while a run works and charges the real cost once it ends", async () => {
+		const userId = await fixtures.user({ credits: 1_000_000 });
+		const created = await chatFor(userId);
+
+		const claimed = await claimRun(db, created.runId, { creditHold: hold });
+		expect(claimed.ok && claimed.run.spendable).toBe(1_000_000);
+		expect(await availableCredits(db, userId)).toBe(0);
+
+		await addRunUsage(db, created.runId, { inputTokens: 10, outputTokens: 10, cost: 100_000 }, 1);
+		await addSandboxCost(db, created.runId, 0, 90_000);
+		await finishRun(db, created.runId, { status: "succeeded", stopReason: "completed" });
+
+		// 100,000 x 1.2 for the model, and two started minutes of runtime.
+		expect(await creditBalance(db, userId)).toBe(1_000_000 - 120_000 - 10_000);
+		expect(await availableCredits(db, userId)).toBe(870_000);
+	});
+
+	it("does not let two runs spend the same credits", async () => {
+		const userId = await fixtures.user({ credits: 1_000_000 });
+		const first = await chatFor(userId);
+		const second = await chatFor(userId);
+
+		const a = await claimRun(db, first.runId, { creditHold: hold });
+		expect(a.ok).toBe(true);
+		const b = await claimRun(db, second.runId, { creditHold: hold });
+		expect(b).toEqual({ ok: false, reason: "no_credits" });
+
+		const [row] = await db.select().from(run).where(eq(run.id, second.runId));
+		expect(row).toMatchObject({ status: "failed", stopReason: "cost-limit", error: OUT_OF_CREDITS });
+	});
+
+	it("charges only runtime on the user's own model", async () => {
+		const userId = await fixtures.user({ credits: 1_000_000 });
+		const projectId = await fixtures.project(userId);
+		const created = await createChat(db, { userId, projectId, baseBranch: "main", model: "deepseek-flash", content: "Go" });
+		if (!created.ok) throw new Error(created.reason);
+		await db.update(run).set({ model: "own:00000000-0000-0000-0000-000000000000" }).where(eq(run.id, created.runId));
+
+		const claimed = await claimRun(db, created.runId, { creditHold: hold });
+		expect(claimed.ok && claimed.run.spendable).toBe(150_000);
+		await addRunUsage(db, created.runId, { inputTokens: 10, outputTokens: 10, cost: 500_000 }, 1);
+		await addSandboxCost(db, created.runId, 0, 1);
+		await finishRun(db, created.runId, { status: "succeeded", stopReason: "completed" });
+		expect(await creditBalance(db, userId)).toBe(1_000_000 - 5_000);
+	});
+
+	it("settles a run only once, and a cancelled queued run costs nothing", async () => {
+		const userId = await fixtures.user({ credits: 1_000_000 });
+		const created = await chatFor(userId);
+		const next = await addMessage(db, { userId, chatId: created.chatId, model: "deepseek-flash", content: "More" });
+		if (!next.ok) throw new Error(next.reason);
+		await cancelRun(db, userId, next.runId);
+
+		await claimRun(db, created.runId, { creditHold: hold });
+		await addSandboxCost(db, created.runId, 0, 30_000);
+		await finishRun(db, created.runId, { status: "failed", stopReason: "error" });
+		await settleRuns(db, "all");
+		await settleRuns(db, { runIds: [created.runId] });
+		expect(await creditBalance(db, userId)).toBe(1_000_000 - 5_000);
+	});
+
+	it("charges a run the sweep gives up on", async () => {
+		const userId = await fixtures.user({ credits: 1_000_000 });
+		const created = await chatFor(userId);
+		await claimRun(db, created.runId, { creditHold: hold });
+		await addSandboxCost(db, created.runId, 0, 60_000);
+		await db.update(run).set({ heartbeatAt: new Date(Date.now() - 600_000) }).where(eq(run.id, created.runId));
+		await sweepStaleRuns(db, { staleMs: 60_000, maxAttempts: 1, runId: created.runId });
+		expect(await creditBalance(db, userId)).toBe(1_000_000 - 5_000);
+	});
+
+	it("gives free credits once per GitHub account", async () => {
+		const githubId = randomInt(1, 2 ** 40);
+		const first = await fixtures.user({ credits: 0 });
+		expect(await grantFreeCredits(db, { userId: first, githubId, amount: 2_000_000 })).toBe(true);
+		expect(await grantFreeCredits(db, { userId: first, githubId, amount: 2_000_000 })).toBe(false);
+		const again = await fixtures.user({ credits: 0 });
+		expect(await grantFreeCredits(db, { userId: again, githubId, amount: 2_000_000 })).toBe(false);
+		expect(await creditBalance(db, first)).toBe(2_000_000);
+		expect(await creditBalance(db, again)).toBe(0);
+	});
+
+	it("adds granted credits, and lists balances and entries", async () => {
+		const userId = await fixtures.user({ credits: 0 });
+		await addCredits(db, { userId, amount: 300_000, kind: "grant", note: "Thanks" });
+		await addCredits(db, { userId, amount: 0, kind: "grant" });
+		expect(await creditBalance(db, userId)).toBe(300_000);
+		const listed = (await listUsersWithCredits(db)).find((row) => row.id === userId);
+		expect(listed?.balance).toBe(300_000);
+		expect((await listCreditEntries(db, userId)).map((entry) => entry.amount)).toEqual([300_000]);
+	});
+});
+
+async function githubUser(options: { verified?: boolean } = {}) {
+	const userId = await fixtures.user({ credits: 0 });
+	const githubId = randomInt(1, 2 ** 40);
+	await db.update(user).set({ emailVerified: options.verified ?? true }).where(eq(user.id, userId));
+	await db.insert(account).values({ id: `acc-${userId}`, userId, providerId: "github", accountId: String(githubId) });
+	const [row] = await db.select().from(user).where(eq(user.id, userId));
+	if (!row) throw new Error("user missing");
+	return { userId, githubId, email: row.email };
+}
+
+describe("invites", () => {
+	it("lets in a GitHub account or a verified email that was invited", async () => {
+		const byId = await githubUser();
+		expect(await githubIdOf(db, byId.userId)).toBe(byId.githubId);
+		expect(await isInvited(db, { githubId: byId.githubId, email: byId.email, emailVerified: true })).toBe(false);
+		await addInvite(db, { githubId: byId.githubId, githubLogin: "octo" });
+		expect(await isInvited(db, { githubId: byId.githubId, email: byId.email, emailVerified: true })).toBe(true);
+
+		const byEmail = await githubUser();
+		await addInvite(db, { email: byEmail.email.toUpperCase() });
+		expect(await isInvited(db, { githubId: byEmail.githubId, email: byEmail.email, emailVerified: true })).toBe(true);
+		expect(await isInvited(db, { githubId: byEmail.githubId, email: byEmail.email, emailVerified: false })).toBe(false);
+	});
+
+	it("signs out people whose invite is revoked", async () => {
+		const person = await githubUser();
+		await addInvite(db, { githubId: person.githubId, githubLogin: "octo" });
+		await db.insert(session).values({
+			id: `s-${person.userId}`,
+			token: `t-${person.userId}`,
+			userId: person.userId,
+			expiresAt: new Date(Date.now() + 60_000),
+		});
+		const [row] = await db.select().from(account).where(eq(account.userId, person.userId));
+		const invites = await db.query.invite.findMany();
+		const mine = invites.find((entry) => entry.githubId === person.githubId);
+		expect(row && mine).toBeTruthy();
+		expect(await revokeInvite(db, mine!.id)).toBe(true);
+		expect(await db.select().from(session).where(eq(session.userId, person.userId))).toEqual([]);
+		expect(await isInvited(db, { githubId: person.githubId, email: person.email, emailVerified: true })).toBe(false);
+
+		await addInvite(db, { githubId: person.githubId, githubLogin: "octo" });
+		expect(await isInvited(db, { githubId: person.githubId, email: person.email, emailVerified: true })).toBe(true);
+	});
+
+	it("lists invites and the waitlist", async () => {
+		await expect(listInvites(db)).resolves.toBeInstanceOf(Array);
+		await expect(listWaitlist(db)).resolves.toBeInstanceOf(Array);
+	});
+
+	it("removes an uninvited user only if they never had a session", async () => {
+		const stranger = await githubUser();
+		await deleteUninvitedUser(db, stranger.userId);
+		expect(await db.select().from(user).where(eq(user.id, stranger.userId))).toEqual([]);
+	});
+});

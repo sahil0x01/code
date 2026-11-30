@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { startingModel } from "./chat";
 import { formatTokens } from "./format";
 import { durationSince, relativeTime } from "./time";
 
@@ -43,5 +44,18 @@ describe("relativeTime", () => {
 
 	it("uses a date after a month", () => {
 		expect(relativeTime(new Date(now - 40 * 86_400_000), now)).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+	});
+});
+
+describe("startingModel", () => {
+	const mine = "3f2b8c1e-1111-4222-8333-123456789abc";
+	it("keeps the last model when it fits the chosen source", () => {
+		expect(startingModel("credits", [mine], "deepseek-v4-pro")).toBe("deepseek-v4-pro");
+		expect(startingModel("own", [mine], `own:${mine}`)).toBe(`own:${mine}`);
+	});
+	it("falls back to the source's first model otherwise", () => {
+		expect(startingModel("credits", [mine], `own:${mine}`)).toBe("deepseek-flash");
+		expect(startingModel("own", [mine], "deepseek-v4-pro")).toBe(`own:${mine}`);
+		expect(startingModel("own", [mine], "own:00000000-0000-0000-0000-000000000000")).toBe(`own:${mine}`);
 	});
 });

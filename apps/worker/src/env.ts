@@ -5,7 +5,7 @@ const schema = z.object({
 	GITHUB_APP_ID: z.string().min(1),
 	GITHUB_APP_PRIVATE_KEY_BASE64: z.string().min(1),
 	ENV_ENCRYPTION_KEY: z.string().min(1),
-	DEEPSEEK_API_KEY: z.string().min(1),
+	VENICE_API_KEY: z.string().min(1),
 	RUN_AUTHOR_NAME: z.string().min(1).default("Prefill Code"),
 	// .invalid is reserved, so this can never be mistaken for a real address.
 	RUN_AUTHOR_EMAIL: z.string().min(1).default("code@prefill.invalid"),
@@ -21,10 +21,12 @@ const schema = z.object({
 	// More domains a restricted sandbox may reach, comma separated.
 	SANDBOX_ALLOW_DOMAINS: z.string().optional(),
 	MAX_RUNNING_PER_USER: z.coerce.number().int().positive().default(5),
+	// Runs this worker works on at once. Each mostly waits on the model and the sandbox.
+	WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(10),
 	RUN_MAX_DISK_MB: z.coerce.number().int().positive().default(2048),
 	RUN_MAX_STEPS: z.coerce.number().int().positive().optional(),
 	RUN_MAX_TOKENS: z.coerce.number().int().positive().optional(),
-	RUN_MAX_COST_USD: z.coerce.number().positive().max(2000).default(1),
+	RUN_MAX_COST_USD: z.coerce.number().positive().max(2000).default(5),
 	// A running run that has not reported in for this long is taken to have crashed.
 	RUN_STALE_SECONDS: z.coerce.number().int().min(30).default(90),
 	// A run is given up after its worker died this many times.

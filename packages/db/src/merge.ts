@@ -54,6 +54,12 @@ export async function advanceMerge(
 }
 
 /** The chat's waiting merge, or null when there is none or a run is still working. */
+/** When the chat's current merge was asked for, or null when none is waiting. */
+export async function mergeSinceOf(db: Db, chatId: string) {
+	const [row] = await db.select({ since: chat.mergeSince }).from(chat).where(eq(chat.id, chatId));
+	return row?.since ?? null;
+}
+
 export async function getPendingMerge(db: Db, chatId: string) {
 	const [row] = await db
 		.select({
@@ -82,7 +88,10 @@ export async function getPendingMerge(db: Db, chatId: string) {
 }
 
 /** Idle chats waiting to merge and not looked at lately, longest ago first. Each is marked as looked at. */
-export async function takeMergesDue(db: Db, options: { olderThanMs: number; limit: number; userId?: string }) {
+export async function takeMergesDue(
+	db: Db,
+	options: { olderThanMs: number; limit: number; userId?: string; chatId?: string },
+) {
 	const cutoff = new Date(Date.now() - options.olderThanMs).toISOString();
 	const rows = await db
 		.select({ chatId: chat.id })
@@ -91,6 +100,7 @@ export async function takeMergesDue(db: Db, options: { olderThanMs: number; limi
 			and(
 				isNotNull(chat.mergeSince),
 				options.userId === undefined ? undefined : eq(chat.userId, options.userId),
+				options.chatId === undefined ? undefined : eq(chat.id, options.chatId),
 				sql`(${chat.mergeCheckedAt} is null or ${chat.mergeCheckedAt} <= ${cutoff}::timestamptz)`,
 				idle,
 			),
@@ -108,7 +118,7 @@ export async function takeMergesDue(db: Db, options: { olderThanMs: number; limi
 
 export type MergeFixResult =
 	| { ok: true; chatId: string; runId: string }
-	| { ok: false; reason: "off" | "busy" | "queue_full" | "model_removed" };
+	| { ok: false; reason: "off" | "busy" | "queue_full" | "model_removed" | "wrong_source" };
 
 /**
  * Queues a run that fixes what stands in the way of a merge. The checks and the insert share
@@ -139,7 +149,7 @@ export function queueMergeFix(
 			return { ok: false, reason: "queue_full" };
 		}
 		const picked = await modelFor(tx, found.userId, latest.model);
-		if (!picked) return { ok: false, reason: "model_removed" };
+		if (!picked.ok) return { ok: false, reason: picked.reason };
 
 		const { runId } = await enqueueMessage(tx, {
 			userId: found.userId,

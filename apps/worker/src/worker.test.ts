@@ -7,14 +7,14 @@ import {
 	GitHubError,
 	withRecordingSection,
 } from "./github";
-import { deepseekModelId } from "./models";
+import { platformModelId } from "./models";
 
 const valid = {
 	DATABASE_URL: "postgres://user:pass@localhost:5432/db",
 	GITHUB_APP_ID: "123",
 	GITHUB_APP_PRIVATE_KEY_BASE64: "a2V5",
 	ENV_ENCRYPTION_KEY: "a2V5",
-	DEEPSEEK_API_KEY: "deepseek-key",
+	VENICE_API_KEY: "venice-key",
 };
 
 describe("loadEnv", () => {
@@ -45,14 +45,14 @@ describe("loadEnv", () => {
 	});
 
 	it("names every missing or invalid variable at once", () => {
-		expect(() => loadEnv({ DATABASE_URL: "not a url" })).toThrow(/DATABASE_URL[\s\S]*DEEPSEEK_API_KEY/);
+		expect(() => loadEnv({ DATABASE_URL: "not a url" })).toThrow(/DATABASE_URL[\s\S]*VENICE_API_KEY/);
 	});
 });
 
-describe("deepseekModelId", () => {
+describe("platformModelId", () => {
 	it("maps the names the chat offers and refuses unknown ones", () => {
-		expect(deepseekModelId("deepseek-v4-pro")).toBe("deepseek-v4-pro");
-		expect(() => deepseekModelId("gpt-nonexistent")).toThrow("Unknown model: gpt-nonexistent");
+		expect(platformModelId("deepseek-v4-pro")).toBe("deepseek-v4-pro");
+		expect(() => platformModelId("gpt-nonexistent")).toThrow("Unknown model: gpt-nonexistent");
 	});
 });
 

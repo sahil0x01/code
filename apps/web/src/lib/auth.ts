@@ -5,6 +5,7 @@ import { nextCookies } from "better-auth/next-js";
 import { env } from "@/env";
 import { db } from "@/server/db";
 import { deleteWaitlistEntry } from "@nullfuse/db";
+import { admit } from "@/server/access";
 
 export const auth = betterAuth({
 	baseURL: env.NEXT_PUBLIC_APP_URL,
@@ -33,6 +34,15 @@ export const auth = betterAuth({
 			enabled: true,
 			afterDelete: async (user) => {
 				await deleteWaitlistEntry(db, user.email);
+			},
+		},
+	},
+	databaseHooks: {
+		session: {
+			create: {
+				before: async (session) => {
+					await admit(session.userId);
+				},
 			},
 		},
 	},

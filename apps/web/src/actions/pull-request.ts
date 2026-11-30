@@ -58,6 +58,8 @@ export async function mergePullRequest(input: z.input<typeof mergeInput>): Promi
 function notSent(reason: string) {
 	if (reason === "queue_full") return "You have too many unfinished runs.";
 	if (reason === "model_removed") return "That model was removed. Pick another one in the message box.";
+	if (reason === "no_credits") return "You are out of credits. See Credits for your balance.";
+	if (reason === "wrong_source") return "That model is not from the option chosen in Settings. Pick another one in the message box.";
 	return "The message could not be sent.";
 }
 

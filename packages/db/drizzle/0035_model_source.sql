@@ -1,0 +1,1 @@
+ALTER TABLE "user_preference" ADD COLUMN "model_source" text DEFAULT 'credits' NOT NULL;

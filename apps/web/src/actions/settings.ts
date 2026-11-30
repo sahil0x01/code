@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { savePreferences } from "@nullfuse/db";
+import { modelSources, savePreferences, setModelSource } from "@nullfuse/db";
 import { auth } from "@/lib/auth";
 import { db } from "@/server/db";
 import { requireSession } from "@/server/session";
@@ -40,6 +40,20 @@ export async function saveSettings(
 		return { status: "error", message: "Something went wrong. Try again." };
 	}
 
+	revalidatePath("/dashboard", "layout");
+	return { status: "success" };
+}
+
+export type SourceState = { status: "idle" } | { status: "success" } | { status: "error"; message: string };
+
+/** Switches between our models (paid with credits) and the user's own keys. */
+export async function chooseModelSource(_previous: SourceState, formData: FormData): Promise<SourceState> {
+	const { user } = await requireSession();
+	const source = z.enum(modelSources).safeParse(formData.get("source"));
+	if (!source.success) return { status: "error", message: "Pick one of the two options." };
+	if (!(await setModelSource(db, user.id, source.data))) {
+		return { status: "error", message: "Add a model with your own key below first." };
+	}
 	revalidatePath("/dashboard", "layout");
 	return { status: "success" };
 }

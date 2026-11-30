@@ -17,10 +17,12 @@ export const env = createEnv({
 				(value) => Buffer.from(value, "base64").length === 32,
 				"Must be 32 bytes, base64 encoded",
 			),
+		// GitHub account ids (numbers) that may sign in without an invite and open the admin page.
+		ADMIN_GITHUB_IDS: z.string().optional(),
+		// Only invited GitHub accounts may sign in. Self-hosters may turn it off.
+		INVITE_ONLY: z.stringbool().default(true),
 		// For self-hosting: lets users add a model server on your own network.
 		ALLOW_PRIVATE_MODEL_URLS: z.stringbool().default(false),
-		// Without it, messages are saved and runs stay queued.
-		TRIGGER_SECRET_KEY: z.string().min(1).optional(),
 		// Screen recordings can be watched only when all four are set.
 		R2_ACCOUNT_ID: z.string().min(1).optional(),
 		R2_BUCKET: z.string().min(1).optional(),
@@ -42,7 +44,8 @@ export const env = createEnv({
 		GITHUB_APP_PRIVATE_KEY_BASE64: process.env.GITHUB_APP_PRIVATE_KEY_BASE64,
 		ENV_ENCRYPTION_KEY: process.env.ENV_ENCRYPTION_KEY,
 		ALLOW_PRIVATE_MODEL_URLS: process.env.ALLOW_PRIVATE_MODEL_URLS,
-		TRIGGER_SECRET_KEY: process.env.TRIGGER_SECRET_KEY,
+		ADMIN_GITHUB_IDS: process.env.ADMIN_GITHUB_IDS,
+		INVITE_ONLY: process.env.INVITE_ONLY,
 		R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
 		R2_BUCKET: process.env.R2_BUCKET,
 		R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,

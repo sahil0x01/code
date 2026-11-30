@@ -5,6 +5,7 @@ import {
 	listOverlaps,
 	listRunActivity,
 	listRuns,
+	getModelSource,
 	listUserModels,
 } from "@nullfuse/db";
 import { isImage } from "@nullfuse/models/media";
@@ -25,7 +26,7 @@ import { RunPanel } from "@/components/dashboard/run-panel";
 import { Disclosure } from "@/components/ui/disclosure";
 import { buttonClass } from "@/components/ui/styles";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { DEFAULT_MODEL_ID, DEFAULT_REASONING, isModelId } from "@/lib/chat";
+import { DEFAULT_REASONING, startingModel } from "@/lib/chat";
 import { formatCost } from "@/lib/format";
 import { db } from "@/server/db";
 import { recordingStore } from "@/server/recordings";
@@ -124,12 +125,13 @@ export default async function ChatPage({
 	const chat = await getChatForUser(db, session.user.id, id);
 	if (!chat) notFound();
 
-	const [messages, runs, overlaps, ownModels, attached] = await Promise.all([
+	const [messages, runs, overlaps, ownModels, attached, source] = await Promise.all([
 		listMessages(db, session.user.id, chat.id),
 		listRuns(db, session.user.id, chat.id),
 		listOverlaps(db, session.user.id, chat.id),
 		listUserModels(db, session.user.id),
 		listAttachments(db, session.user.id, chat.id),
+		getModelSource(db, session.user.id),
 	]);
 	const activity = await listRunActivity(
 		db,
@@ -156,9 +158,11 @@ export default async function ChatPage({
 			run.finishedAt && (!latest || run.finishedAt > latest) ? run.finishedAt : latest,
 		null,
 	);
-	const lastModel = runs.at(-1)?.model;
-	const defaultModel =
-		lastModel && isModelId(lastModel) ? lastModel : DEFAULT_MODEL_ID;
+	const defaultModel = startingModel(
+		source,
+		ownModels.map((model) => model.id),
+		runs.at(-1)?.model,
+	);
 	const defaultReasoning = runs.at(-1)?.reasoning ?? DEFAULT_REASONING;
 	const modelRemoved =
 		isOwnModelKey(defaultModel) && !ownModels.some((model) => ownModelKey(model.id) === defaultModel);
@@ -291,6 +295,7 @@ export default async function ChatPage({
 							defaultModel={defaultModel}
 							defaultReasoning={defaultReasoning}
 							ownModels={ownModels.map(({ id, label }) => ({ id, label }))}
+							source={source}
 							running={
 								running && { id: running.id, stopping: running.stopRequestedAt !== null }
 							}

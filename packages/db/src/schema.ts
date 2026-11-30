@@ -26,6 +26,20 @@ export const waitlist = pgTable("waitlist", {
 		.defaultNow(),
 });
 
+/** Who may sign in: a GitHub account, or a verified GitHub email. */
+export const invite = pgTable(
+	"invite",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		githubId: bigint("github_id", { mode: "number" }).unique(),
+		githubLogin: text("github_login"),
+		email: text("email").unique(),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+		revokedAt: timestamp("revoked_at", { withTimezone: true }),
+	},
+	(t) => [check("invite_target_check", sql`${t.githubId} is not null or ${t.email} is not null`)],
+);
+
 export const user = pgTable("user", {
 	id: text("id").primaryKey(),
 	name: text("name").notNull(),
@@ -109,10 +123,15 @@ export const userPreference = pgTable("user_preference", {
 		.references(() => user.id, { onDelete: "cascade" }),
 	notifyRunFinished: boolean("notify_run_finished").notNull().default(true),
 	notifyRunFailed: boolean("notify_run_failed").notNull().default(true),
+	// Which models the user runs: ours, paid with credits, or theirs, with their own keys. Never both.
+	modelSource: text("model_source").$type<ModelSource>().notNull().default("credits"),
 	updatedAt: timestamp("updated_at", { withTimezone: true })
 		.notNull()
 		.defaultNow(),
 });
+
+export const modelSources = ["credits", "own"] as const;
+export type ModelSource = (typeof modelSources)[number];
 
 /** A model a user added with their own API key. */
 export const userModel = pgTable(
@@ -421,6 +440,10 @@ export const run = pgTable(
 		// Estimates from list prices, in millionths of a dollar.
 		modelCost: integer("model_cost").notNull().default(0),
 		sandboxCost: integer("sandbox_cost").notNull().default(0),
+		// How long sandboxes ran for this run, which is what runtime credits are charged on.
+		sandboxMs: bigint("sandbox_ms", { mode: "number" }).notNull().default(0),
+		// Credits set aside when the run started, in millionths of a dollar.
+		creditHold: bigint("credit_hold", { mode: "number" }).notNull().default(0),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -532,4 +555,35 @@ export const dailyStats = pgTable("daily_stats", {
 	linesAdded: total("lines_added"),
 	linesRemoved: total("lines_removed"),
 	updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const creditKinds = ["free", "grant", "run"] as const;
+export type CreditKind = (typeof creditKinds)[number];
+
+/** Every change to a balance, in millionths of a dollar. A balance is the sum of its rows. */
+export const creditEntry = pgTable(
+	"credit_entry",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+		amount: bigint("amount", { mode: "number" }).notNull(),
+		kind: text("kind").$type<CreditKind>().notNull(),
+		runId: uuid("run_id")
+			.unique()
+			.references(() => run.id, { onDelete: "set null" }),
+		note: text("note"),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+	},
+	(t) => [
+		index("credit_entry_user_idx").on(t.userId),
+		check("credit_entry_kind_check", sql`${t.kind} in ('free', 'grant', 'run')`),
+	],
+);
+
+/** GitHub accounts that already got free credits, kept after the account is deleted. */
+export const freeCreditClaim = pgTable("free_credit_claim", {
+	githubId: bigint("github_id", { mode: "number" }).primaryKey(),
+	createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

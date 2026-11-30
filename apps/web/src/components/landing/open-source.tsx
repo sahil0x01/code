@@ -3,7 +3,7 @@ import { site } from "@/lib/site";
 const facts = [
 	{ label: "License", value: "AGPL-3.0" },
 	{ label: "Runs on", value: "Docker" },
-	{ label: "Needs", value: "Postgres and Trigger.dev" },
+	{ label: "Needs", value: "Postgres and Docker" },
 	{ label: "Models", value: "Your own model provider" },
 ];
 

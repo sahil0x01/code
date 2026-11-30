@@ -67,3 +67,31 @@ EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "apps/web/server.js"]
+
+# The background worker: only its own packages, production dependencies, TypeScript run by tsx.
+FROM base AS worker
+ENV NODE_ENV=production
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/worker/package.json apps/worker/
+COPY packages/agent/package.json packages/agent/
+COPY packages/db/package.json packages/db/
+COPY packages/models/package.json packages/models/
+COPY packages/pulls/package.json packages/pulls/
+COPY packages/runner/package.json packages/runner/
+COPY packages/sandbox/package.json packages/sandbox/
+COPY packages/secrets/package.json packages/secrets/
+COPY packages/storage/package.json packages/storage/
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile --prod --filter "@nullfuse/worker..."
+COPY packages/agent packages/agent
+COPY packages/db packages/db
+COPY packages/models packages/models
+COPY packages/pulls packages/pulls
+COPY packages/runner packages/runner
+COPY packages/sandbox packages/sandbox
+COPY packages/secrets packages/secrets
+COPY packages/storage packages/storage
+COPY apps/worker apps/worker
+USER node
+WORKDIR /repo/apps/worker
+CMD ["node", "--import", "tsx", "src/main.ts"]
