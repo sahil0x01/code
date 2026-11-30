@@ -93,6 +93,13 @@ export default function PrivacyPage() {
 					get its answer.
 				</li>
 				<li>
+					<strong>Parallel</strong> runs web searches and reads web pages for
+					the agent. It receives the searches the agent writes and the addresses
+					it opens, whichever model you use, and these can include details from
+					your messages or code. Parallel may use them to improve and train its
+					own models. You can turn web access off for each project.
+				</li>
+				<li>
 					<strong>GitHub</strong> signs you in and holds your repositories. The
 					agent reads and pushes code there through our GitHub App.
 				</li>
@@ -144,7 +151,7 @@ export default function PrivacyPage() {
 			<h2>Your code</h2>
 			<p>
 				The commitments in our <Link href="/terms">Terms of Service</Link> apply:
-				we do not use your code to train models, we do not keep copies of your
+				we do not use your code to train models (see Parallel above for web searches), we do not keep copies of your
 				repository outside the run that is working on it, and you can delete
 				your account and your data. You can download your data from Settings.
 			</p>

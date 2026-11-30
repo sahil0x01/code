@@ -136,6 +136,7 @@ export async function getProjectForUser(
 			testCommand: project.testCommand,
 			startCommand: project.startCommand,
 			appPort: project.appPort,
+			webAccess: project.webAccess,
 		})
 		.from(project)
 		.where(and(eq(project.id, projectId), eq(project.userId, userId)));
@@ -150,6 +151,7 @@ export async function updateProjectSetup(
 		testCommand: string | null;
 		startCommand?: string | null;
 		appPort?: number | null;
+		webAccess?: boolean;
 	},
 ) {
 	await db

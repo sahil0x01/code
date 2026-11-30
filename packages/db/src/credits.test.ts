@@ -11,6 +11,7 @@ import {
 	addRunUsage,
 	availableCredits,
 	cancelRun,
+	chargeWeb,
 	claimRun,
 	createChat,
 	creditBalance,
@@ -24,6 +25,7 @@ import {
 	listUsersWithCredits,
 	listWaitlist,
 	OUT_OF_CREDITS,
+	refundWeb,
 	revokeInvite,
 	run,
 	session,
@@ -101,6 +103,35 @@ describe("credits", () => {
 		await addSandboxCost(db, created.runId, 0, 1);
 		await finishRun(db, created.runId, { status: "succeeded", stopReason: "completed" });
 		expect(await creditBalance(db, userId)).toBe(1_000_000 - 5_000);
+	});
+
+	it("charges web use on any model, only while the credits cover it", async () => {
+		const userId = await fixtures.user({ credits: 8_000 });
+		const created = await chatFor(userId);
+		await db.update(run).set({ model: "own:00000000-0000-0000-0000-000000000000" }).where(eq(run.id, created.runId));
+		await claimRun(db, created.runId, { creditHold: hold });
+		const call = { runId: created.runId, userId, attempt: 1, cost: 1_000, limited: true };
+
+		// Six searches cost 7,200 with the markup. A seventh would need 8,400.
+		const paid = await Promise.all(Array.from({ length: 8 }, () => chargeWeb(db, call)));
+		expect(paid.filter(Boolean)).toHaveLength(6);
+		await refundWeb(db, created.runId, 1_000);
+		expect(await chargeWeb(db, { ...call, attempt: 2 })).toBe(false);
+
+		await finishRun(db, created.runId, { status: "succeeded", stopReason: "completed" });
+		expect(await creditBalance(db, userId)).toBe(8_000 - 6_000);
+		// Once charged, the run is closed to both.
+		await refundWeb(db, created.runId, 1_000);
+		expect(await chargeWeb(db, call)).toBe(false);
+		const [row] = await db.select().from(run).where(eq(run.id, created.runId));
+		expect(row?.webCost).toBe(5_000);
+	});
+
+	it("does not limit web use when credits are off", async () => {
+		const userId = await fixtures.user({ credits: 1 });
+		const created = await chatFor(userId);
+		await claimRun(db, created.runId);
+		expect(await chargeWeb(db, { runId: created.runId, userId, attempt: 1, cost: 1_000, limited: false })).toBe(true);
 	});
 
 	it("settles a run only once, and a cancelled queued run costs nothing", async () => {

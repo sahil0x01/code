@@ -11,6 +11,7 @@ type Props = {
 	testCommand: string;
 	startCommand: string;
 	appPort: string;
+	webAccess: boolean;
 	/** The fields were filled from the repository and are not saved yet. */
 	suggested?: boolean;
 };
@@ -23,6 +24,7 @@ export function SetupForm({
 	testCommand,
 	startCommand,
 	appPort,
+	webAccess,
 	suggested,
 }: Props) {
 	const [state, formAction, pending] = useActionState(saveSetup, initialState);
@@ -99,6 +101,16 @@ export function SetupForm({
 			<p className="text-sm text-muted">
 				With both set, the agent can check its changes in a real browser, and you can tick
 				&quot;Record video&quot; on a message to get a video.
+			</p>
+
+			<label className="flex items-center gap-2 text-sm">
+				{/* The key resets the box to the saved value after a save. */}
+				<input key={String(webAccess)} type="checkbox" name="webAccess" defaultChecked={webAccess} />
+				Let the agent search the web and read pages
+			</label>
+			<p className="text-sm text-muted">
+				Each search or page costs credits, also on your own model. Searches go to Parallel, our
+				search provider. This does not change what commands in the sandbox can reach.
 			</p>
 
 			<div className="flex items-center gap-3">

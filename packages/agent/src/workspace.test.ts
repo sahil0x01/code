@@ -112,7 +112,8 @@ describe("how git is called", () => {
 		for (const call of gitCalls) {
 			expect(call.command).toContain("'core.hooksPath=/dev/null'");
 			expect(call.command).toContain("'credential.helper='");
-			expect(call.command).toContain("'http.proxy='");
+			// The sandbox's proxy or none, never the repository's. See git-config.test.ts.
+			expect(call.command).toContain('-c "http.proxy=${HTTPS_PROXY:-}"');
 		}
 	});
 

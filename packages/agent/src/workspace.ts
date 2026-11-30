@@ -29,16 +29,19 @@ const LOCAL_TIMEOUT_MS = 60_000;
 const NETWORK_TIMEOUT_MS = 10 * 60_000;
 
 // The agent runs code that can edit .git/config and .git/hooks, so ours override them.
-const SAFE_CONFIG = [
+export const SAFE_CONFIG = [
 	"core.hooksPath=/dev/null",
 	"core.fsmonitor=false",
 	"core.sshCommand=false",
 	"credential.helper=",
 	"commit.gpgsign=false",
-	"http.proxy=",
 	"http.sslVerify=true",
 ]
 	.map((setting) => `-c ${shellQuote(setting)}`)
+	// A restricted sandbox reaches the network only through the proxy in its own environment.
+	// Without one this is empty, which turns off a proxy the repository asks for. The shell
+	// fills it in, so it is double quoted.
+	.concat('-c "http.proxy=${HTTPS_PROXY:-}"')
 	.join(" ");
 
 export function workingBranchFor(chatId: string) {

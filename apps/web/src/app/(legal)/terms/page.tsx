@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Terms of Service" };
 
 export default function TermsPage() {
 	return (
-		<LegalPage title="Terms of Service" updated="27 November 2026">
+		<LegalPage title="Terms of Service" updated="30 November 2026">
 			<p>
 				These terms cover your use of Prefill Code, including this website, the
 				waitlist, and the early access service. They are written to be read. If
@@ -49,7 +49,10 @@ export default function TermsPage() {
 				</li>
 				<li>
 					We do not use your code, your tasks, or the output of your runs to
-					train models.
+					train models. When the agent searches the web, our search provider
+					receives the search and may use it to train its own models, as the{" "}
+					<Link href="/privacy">Privacy Policy</Link> explains. You can turn
+					web access off for each project.
 				</li>
 				<li>
 					Each run happens in an isolated sandbox that is deleted when the run

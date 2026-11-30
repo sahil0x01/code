@@ -801,6 +801,50 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		expect(model.doGenerateCalls).toHaveLength(0);
 	});
 
+	it("searches the web when the project allows it, charges for it and hides secrets", async () => {
+		const { userId, chatId, runId } = await setup({ env: { API_KEY: "s3cr3t-key-value" } });
+		const queries: string[] = [];
+		const web: RunnerDeps["web"] = {
+			search: async ({ query }) => {
+				queries.push(query);
+				return [{ url: "https://docs.example/a", title: "Docs", date: null, excerpts: ["Use v2."] }];
+			},
+			read: async (url) => ({ url, title: "Docs", text: "Use v2." }),
+		};
+		const model = new MockLanguageModelV4({
+			doGenerate: [
+				toolCalls({ name: "web_search", input: { query: "why s3cr3t-key-value fails" } }),
+				toolCalls({ name: "fetch_url", input: { url: "https://docs.example/a" } }),
+				answer("Done."),
+			],
+		});
+		await executeRun(deps(model, { web }), runId);
+
+		expect(queries).toEqual(["why [hidden] fails"]);
+		const [row] = await listRuns(db, userId, chatId);
+		expect(row).toMatchObject({ status: "succeeded", webCost: 2_000 });
+		const steps = await listRunSteps(db, userId, runId);
+		expect(steps[0]?.toolResults[0]?.output).toContain("1. https://docs.example/a | Docs");
+		expect(systemPrompt(model)).toContain("web_search");
+		expect(systemPrompt(model)).toContain(`Today's date is ${new Date().toISOString().slice(0, 10)}`);
+	});
+
+	it("gives no web tools to a project that turned them off", async () => {
+		const { projectId, runId } = await setup();
+		await db.update(project).set({ webAccess: false }).where(eq(project.id, projectId));
+		const model = new MockLanguageModelV4({ doGenerate: [answer("Done.")] });
+		const web: RunnerDeps["web"] = {
+			search: async () => [],
+			read: async (url) => ({ url, title: "", text: "x" }),
+		};
+		await executeRun(deps(model, { web }), runId);
+
+		const offered = model.doGenerateCalls[0]?.tools?.map((tool) => tool.name) ?? [];
+		expect(offered).toContain("read");
+		expect(offered).not.toContain("web_search");
+		expect(systemPrompt(model)).not.toContain("web_search");
+	});
+
 	it("stops when the user's credits run out, and charges what was used", async () => {
 		const { userId, chatId, runId } = await setup();
 		await db.insert(creditEntry).values({ userId, amount: 100 - (await creditBalance(db, userId)), kind: "grant" });

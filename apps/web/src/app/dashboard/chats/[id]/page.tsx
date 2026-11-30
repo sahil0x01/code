@@ -178,7 +178,7 @@ export default async function ChatPage({
 
 	const running = runs.find((run) => run.status === "running");
 	const canPlay = recordingStore() !== null;
-	const chatCost = runs.reduce((sum, run) => sum + run.modelCost + run.sandboxCost, 0);
+	const chatCost = runs.reduce((sum, run) => sum + run.modelCost + run.sandboxCost + run.webCost, 0);
 	const hasPull = chat.pullRequestNumber !== null && chat.pullRequestUrl?.startsWith("https://");
 
 	return (

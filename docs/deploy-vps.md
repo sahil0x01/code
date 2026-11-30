@@ -102,6 +102,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.production logs -f app
 
 Build the Agent37 templates once (see `agent37.md`), then fill in `.env.worker` from
 `.env.worker.example` (`chmod 600`). It holds the model and sandbox keys, which only the worker sees.
+Add `PARALLEL_API_KEY` to let the agent search the web (see `web-access.md`).
 The worker starts with the rest of the stack in step 4.
 
 ```bash

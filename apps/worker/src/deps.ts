@@ -1,4 +1,4 @@
-import { createPlatformModel, withFallback } from "@nullfuse/agent";
+import { createPlatformModel, parallelWeb, withFallback } from "@nullfuse/agent";
 import { createDb, MODEL_MARKUP, RUNTIME_HOLD } from "@nullfuse/db";
 import { TEXT_ONLY } from "@nullfuse/models/media";
 import type { RunnerDeps } from "@nullfuse/runner";
@@ -71,6 +71,7 @@ export function getDeps(): Promise<RunnerDeps> {
 				},
 			}),
 			db,
+			...(env.PARALLEL_API_KEY && { web: parallelWeb({ apiKey: env.PARALLEL_API_KEY }) }),
 			ownModel: ownModels(db, key, env.ALLOW_PRIVATE_MODEL_URLS),
 			...sandbox,
 			allowedDomains: allowedDomains(env),

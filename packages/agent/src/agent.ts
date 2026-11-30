@@ -77,6 +77,10 @@ export type RunAgentOptions = {
 	/** Offered to the model beside the built-in tools. */
 	tools?: ToolSet;
 	limits?: Partial<AgentLimits>;
+	/** Search and page reading. They change nothing, so read-only turns have them too. */
+	webTools?: ToolSet;
+	/** What was spent besides the model, such as on the web, in millionths of a dollar. */
+	otherCost?: () => number;
 	/** The model can look at an image a tool gives it. */
 	toolImages?: boolean;
 	/** Leaves out the tools that change files or run commands. */
@@ -143,7 +147,8 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 		await options.onSpend?.(step);
 	};
 	const costOf = (taken: AgentStep[]) =>
-		[...taken, ...aside].reduce((sum, step) => sum + (options.stepCost?.(step) ?? 0), 0);
+		[...taken, ...aside].reduce((sum, step) => sum + (options.stepCost?.(step) ?? 0), 0) +
+		(options.otherCost?.() ?? 0);
 	const usedWith = (taken: AgentStep[]) => tokensUsed([...taken, ...aside]);
 	const overBudget = () => usedWith(steps) >= limits.maxTokens || costOf(steps) >= limits.maxCost;
 
@@ -205,6 +210,7 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 		tools: {
 			...(options.readOnly ? reading : builtIn),
 			task,
+			...(options.webTools as Partial<AgentTools> | undefined),
 			...(options.readOnly ? undefined : (options.tools as Partial<AgentTools> | undefined)),
 		},
 		stopWhen: [
