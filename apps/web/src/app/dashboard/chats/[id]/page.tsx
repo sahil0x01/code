@@ -337,7 +337,7 @@ export default async function ChatPage({
 				files={
 					<FileBrowser
 						key={chat.id}
-						chat
+						chatId={chat.id}
 						projectId={chat.projectId}
 						branch={chat.workingBranch}
 						refreshKey={refreshKey}

@@ -6,9 +6,12 @@ import { Reload } from "pixelarticons/react/Reload.js";
 import { TextWrap } from "pixelarticons/react/TextWrap.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
+import type { DiffResponse } from "@/lib/diff";
 import { createFileCache } from "@/lib/file-cache";
+import { changesByPath, deletedText, folderChanges, withChangedPaths } from "@/lib/file-changes";
 import type { FileListResponse } from "@/lib/file-handler";
 import { buildTree, filesToPrefetch } from "@/lib/file-tree";
+import { changeStyles } from "./change-styles";
 import { FileTree } from "./file-tree";
 import { FileView } from "./file-view";
 import { LinesSkeleton } from "./page-skeleton";
@@ -21,15 +24,15 @@ type Props = {
 	projectId: string;
 	/** The branch to read. Null reads the default branch. */
 	branch: string | null;
-	/** Set in a chat, to say when its own branch is not the one shown. */
-	chat?: boolean;
+	/** Set in a chat, to mark the files it changed. */
+	chatId?: string;
 	/** Changes whenever the agent may have pushed new work. */
 	refreshKey?: string;
 };
 
 // The tree stays beside the open file, except in a panel as narrow as a phone, where the two
 // take turns. This follows the panel's own width, not the screen's.
-export function FileBrowser({ projectId, branch, chat = false, refreshKey = "" }: Props) {
+export function FileBrowser({ projectId, branch, chatId, refreshKey = "" }: Props) {
 	const [reload, setReload] = useState(0);
 	const [open, setOpen] = useState<ReadonlySet<string>>(new Set<string>());
 	const [selected, setSelected] = useState<string | null>(null);
@@ -49,12 +52,20 @@ export function FileBrowser({ projectId, branch, chat = false, refreshKey = "" }
 		version,
 	);
 	const shown = list?.data;
-	const tree = useMemo(() => buildTree(shown?.files ?? []), [shown?.files]);
+	const diff = useJson<DiffResponse>(chatId ? `/api/chats/${chatId}/diff` : null, version);
+	const compared = diff?.data?.state === "ok" ? diff.data : undefined;
+	const changes = useMemo(() => changesByPath(compared?.files ?? []), [compared?.files]);
+	const tree = useMemo(
+		() => buildTree(withChangedPaths(shown?.files ?? [], changes)),
+		[shown?.files, changes],
+	);
+	const folders = useMemo(() => folderChanges(tree, changes), [tree, changes]);
 	const [cache] = useState(() => createFileCache());
 
 	const request = useCallback(
 		(path: string) => {
-			if (!shown) return null;
+			// A deleted file is not on the branch, so there is nothing to ask for.
+			if (!shown || changes.get(path)?.kind === "deleted") return null;
 			const name = `${shown.branch}\n${path}`;
 			// A path the list does not know is asked for again each time.
 			const id = Object.hasOwn(shown.blobs, path) ? shown.blobs[path]?.[0] : version;
@@ -64,9 +75,14 @@ export function FileBrowser({ projectId, branch, chat = false, refreshKey = "" }
 				url: `${base}/file?${new URLSearchParams({ branch: shown.branch, path })}`,
 			};
 		},
-		[shown, base, version],
+		[shown, changes, base, version],
 	);
-	const file = useFile(cache, selected === null ? null : request(selected), version);
+	const fetched = useFile(cache, selected === null ? null : request(selected), version);
+	const change = selected === null ? undefined : changes.get(selected);
+	// A deleted file is shown as it was, read from the diff.
+	const gone = change?.kind === "deleted" ? deletedText(change.patch) : undefined;
+	const file =
+		typeof gone === "string" ? { data: { state: "ok" as const, text: gone, url: "" } } : fetched;
 
 	// Fetches what is on screen ahead of time, so opening it takes no waiting.
 	useEffect(() => {
@@ -98,17 +114,22 @@ export function FileBrowser({ projectId, branch, chat = false, refreshKey = "" }
 			<div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-1 py-2 md:px-3">
 				<h2 className="font-semibold">Files</h2>
 				{shown && <span className="min-w-0 break-all font-mono text-xs text-subtle">{shown.branch}</span>}
+				{changes.size > 0 && (
+					<span className="font-mono text-xs text-muted">
+						{changes.size} changed {changes.size === 1 ? "file" : "files"}
+					</span>
+				)}
 				<span className="ml-auto flex">
 					<IconButton
 						icon={Reload}
 						label="Refresh files"
 						align="end"
 						below
-						busy={list?.pending ?? true}
+						busy={(list?.pending ?? true) || (diff?.pending ?? false)}
 						onClick={() => setReload(reload + 1)}
 					/>
 				</span>
-				{chat && shown && shown.branch !== branch && (
+				{chatId && shown && shown.branch !== branch && (
 					<p className="w-full text-sm text-muted">
 						This is the default branch. The chat has no branch of its own on GitHub, either because
 						the agent has not saved work yet or because the branch was deleted.
@@ -117,6 +138,16 @@ export function FileBrowser({ projectId, branch, chat = false, refreshKey = "" }
 				{shown?.partial && (
 					<p className="w-full text-sm text-muted">
 						This repository is very large, so some files are missing from the list.
+					</p>
+				)}
+				{compared?.truncated && (
+					<p className="w-full text-sm text-muted">
+						This change is very large, so some changed files are not marked.
+					</p>
+				)}
+				{diff?.error && (
+					<p role="alert" className="w-full text-sm text-red">
+						Changed files may not be marked. {diff.error}
 					</p>
 				)}
 				{list?.error && (
@@ -132,11 +163,11 @@ export function FileBrowser({ projectId, branch, chat = false, refreshKey = "" }
 					<LinesSkeleton />
 				</div>
 			)}
-			{shown && shown.files.length === 0 && (
+			{shown && tree.length === 0 && (
 				<p className="px-1 text-sm text-muted md:px-3">This repository has no files yet.</p>
 			)}
 
-			{shown && shown.files.length > 0 && (
+			{shown && tree.length > 0 && (
 				<div className="flex min-h-0 flex-1 flex-col border-t border-border @md:flex-row max-md:@md:h-[75dvh] max-md:@md:flex-none">
 					<nav
 						aria-label="File tree"
@@ -146,6 +177,8 @@ export function FileBrowser({ projectId, branch, chat = false, refreshKey = "" }
 							nodes={tree}
 							open={open}
 							selected={selected}
+							changes={changes}
+							folders={folders}
 							onToggle={toggle}
 							onSelect={setSelected}
 							onWarm={warm}
@@ -170,6 +203,11 @@ export function FileBrowser({ projectId, branch, chat = false, refreshKey = "" }
 										/>
 									</span>
 									<h3 className="min-w-0 flex-1 break-all">{selected}</h3>
+									{change && (
+										<span className={changeStyles[change.kind].tone}>
+											{changeStyles[change.kind].label}
+										</span>
+									)}
 									<IconButton
 										icon={TextWrap}
 										label="Wrap lines"
@@ -179,12 +217,24 @@ export function FileBrowser({ projectId, branch, chat = false, refreshKey = "" }
 										onClick={toggleWrap}
 									/>
 								</div>
+								{change?.from && (
+									<p className="shrink-0 break-all border-b border-border px-3 py-1 text-xs text-muted">
+										{changeStyles[change.kind].label} from <span className="font-mono">{change.from}</span>
+									</p>
+								)}
+								{change?.kind === "deleted" && (
+									<p className="shrink-0 border-b border-border px-3 py-1 text-xs text-muted">
+										{gone === null
+											? "This file was deleted. GitHub sends no contents for it."
+											: "This file was deleted. Below is how it was before."}
+									</p>
+								)}
 								{file.error && (
 									<p role="alert" className="shrink-0 p-3 text-sm text-red">
 										{file.error}
 									</p>
 								)}
-								{!file.data && !file.error && (
+								{!file.data && !file.error && gone !== null && (
 									<div className="flex flex-col gap-4 p-3">
 										<PixelLoader label="Loading file" />
 										<LinesSkeleton count={10} />
