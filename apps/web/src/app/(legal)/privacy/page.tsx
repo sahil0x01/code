@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Privacy Policy" };
 
 export default function PrivacyPage() {
 	return (
-		<LegalPage title="Privacy Policy" updated="30 November 2026">
+		<LegalPage title="Privacy Policy" updated="1 December 2026">
 			<p>
 				This policy explains what Prefill Code does with your data: the website,
 				the waitlist, and the app that invited people sign in to.
@@ -36,6 +36,11 @@ export default function PrivacyPage() {
 					messages and attached files, what each run did (the steps, commands and
 					their output), its cost, your credit history, and project variables you
 					add, which we store encrypted.
+				</li>
+				<li>
+					<strong>GitHub account age.</strong> Before giving free credits to
+					someone without an invite, we ask GitHub when the account was made. We
+					do not store the answer.
 				</li>
 				<li>
 					<strong>Server logs.</strong> Like any website, our server records
@@ -73,8 +78,7 @@ export default function PrivacyPage() {
 				<li>
 					<strong>Our own server</strong>, a rented virtual server in{" "}
 					{site.hostingLocation}, runs the website, the database and the
-					background worker that carries out your tasks, and keeps the logs.{" "}
-					<strong>Cloudflare</strong> stores run recordings (R2).
+					background worker that carries out your tasks, and keeps the logs.
 				</li>
 				<li>
 					<strong>Agent37</strong> provides the temporary sandbox each run works
@@ -152,14 +156,6 @@ export default function PrivacyPage() {
 				we do not use your code to train models (see Parallel above for web searches), we do not keep copies of your
 				repository outside the run that is working on it, and you can delete
 				your account and your data. You can download your data from Settings.
-			</p>
-			<p>
-				To show proof of work that needs seeing, a run records a video and
-				screenshots in its temporary sandbox: your app in use, or a page of
-				command output and code changes. They can show anything
-				your code or app displays. They are stored privately with Cloudflare
-				R2, only you can open them through your account, and they are deleted
-				after 30 days, or sooner when you delete the chat or your account.
 			</p>
 
 			<p>

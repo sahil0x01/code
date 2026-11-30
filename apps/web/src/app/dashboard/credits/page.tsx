@@ -1,7 +1,14 @@
-import { availableCredits, creditBalance, listCreditEntries } from "@nullfuse/db";
+import {
+	availableCredits,
+	creditBalance,
+	githubIdOf,
+	hasClaimedFreeCredits,
+	listCreditEntries,
+} from "@nullfuse/db";
 import Link from "next/link";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { formatCredits } from "@/lib/format";
+import { site } from "@/lib/site";
 import { db } from "@/server/db";
 import { requireSession } from "@/server/session";
 import { SettingsSection } from "../settings/section";
@@ -18,6 +25,8 @@ export default async function CreditsPage() {
 		listCreditEntries(db, user.id),
 	]);
 	const held = balance - available;
+	const githubId = await githubIdOf(db, user.id);
+	const welcomed = githubId !== null && (await hasClaimedFreeCredits(db, githubId));
 
 	return (
 		<div className="flex max-w-xl flex-col gap-4">
@@ -27,18 +36,25 @@ export default async function CreditsPage() {
 				<p className="font-mono text-xs uppercase text-subtle">Balance</p>
 				<p className="text-3xl font-semibold">{formatCredits(balance)}</p>
 				{held > 0 && (
-					<p className="text-sm text-muted">{formatCredits(held)} are set aside for runs that are working now.</p>
+					<p className="text-sm text-muted">{formatCredits(held)} of it is used by runs that are working now.</p>
 				)}
-				{available <= 0 && (
+				{available <= 0 && welcomed && (
 					<p role="alert" className="text-sm text-red">
-						You are out of credits, so new runs will not start. Paying is not open yet; ask us for more.
+						You are out of credits, so new runs will not start. Paying is not open yet; ask us for more at{" "}
+						{site.contactEmail}.
+					</p>
+				)}
+				{available <= 0 && !welcomed && (
+					<p role="alert" className="text-sm text-red">
+						Your welcome credits have not been added. They need a GitHub account that is old enough, and each
+						month has a limited number. Sign in again later, or write to {site.contactEmail}.
 					</p>
 				)}
 			</section>
 
 			<SettingsSection
 				title="How runs are charged"
-				description="Our models cost what Venice charges us plus 20%. Every run, also on your own model, pays $0.30 an hour for its machine, by the minute. When the agent uses the web, each search or page read costs 0.12 credits. A run stops when your credits run out."
+				description="Our models cost what Venice charges us plus 20%. Every run, also on your own model, pays $0.30 an hour for its machine, by the minute. When the agent uses the web, each search or page read costs 0.12 credits. Spend your credits however you like. Runs stop when none are left."
 			>
 				{entries.length === 0 ? (
 					<p className="text-sm text-muted">Nothing yet.</p>

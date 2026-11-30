@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { isOwnModelKey } from "@nullfuse/models/providers";
 import { loadAttachments } from "./attachments";
-import { availableCredits, lockCredits, runCharge, settleRuns } from "./credits";
+import { availableCredits, runCharge, settleRuns } from "./credits";
 import type { Db } from "./index";
 import {
 	type ChangedFile,
@@ -31,8 +30,6 @@ export type ClaimResult =
 				model: string;
 				/** Which start this is. Passed back on every write, so an old worker cannot touch a newer attempt. */
 				attempt: number;
-				/** Credits this attempt may spend, when credits are on. */
-				spendable: number | null;
 			};
 	  }
 	| {
@@ -44,8 +41,8 @@ export const OUT_OF_CREDITS = "You are out of credits, so this run did not start
 
 export type ClaimOptions = {
 	maxRunningPerUser?: number;
-	/** The most credits one run may set aside, by whether it uses the user's own model. */
-	creditHold?: (ownModel: boolean) => number;
+	/** Runs spend the user's credits, so one does not start without any. */
+	credits?: boolean;
 };
 
 // A waiting run is tried every few seconds. One not tried for this long has nobody
@@ -145,30 +142,19 @@ export function claimRun(db: Db, runId: string, options: ClaimOptions = {}) {
 			.limit(1);
 		if (ahead) return wait("waiting_turn");
 
-		let spendable: number | null = null;
-		let creditHold: number | undefined;
-		if (options.creditHold) {
-			await lockCredits(tx, current.userId);
-			const [mine] = await tx.select({ charge: runCharge }).from(run).where(eq(run.id, runId));
-			const used = Number(mine?.charge ?? 0);
-			const left = (await availableCredits(tx, current.userId, runId)) - used;
-			if (left <= 0) {
-				await tx
-					.update(run)
-					.set({ status: "failed", stopReason: "cost-limit", error: OUT_OF_CREDITS, finishedAt: now, updatedAt: now })
-					.where(eq(run.id, runId));
-				await tx.update(chat).set({ updatedAt: now }).where(eq(chat.id, current.chatId));
-				await settleRuns(tx, { runIds: [runId] });
-				return { ok: false, reason: "no_credits" };
-			}
-			spendable = Math.min(left, options.creditHold(isOwnModelKey(current.model)));
-			creditHold = used + spendable;
+		if (options.credits && (await availableCredits(tx, current.userId)) <= 0) {
+			await tx
+				.update(run)
+				.set({ status: "failed", stopReason: "cost-limit", error: OUT_OF_CREDITS, finishedAt: now, updatedAt: now })
+				.where(eq(run.id, runId));
+			await tx.update(chat).set({ updatedAt: now }).where(eq(chat.id, current.chatId));
+			await settleRuns(tx, { runIds: [runId] });
+			return { ok: false, reason: "no_credits" };
 		}
 
 		const [started] = await tx
 			.update(run)
 			.set({
-				...(creditHold !== undefined && { creditHold }),
 				live: null,
 				status: "running",
 				startedAt: sql`coalesce(${run.startedAt}, ${now.toISOString()}::timestamptz)`,
@@ -180,7 +166,7 @@ export function claimRun(db: Db, runId: string, options: ClaimOptions = {}) {
 			.returning({ attempt: run.attempts });
 
 		const { status: _status, ...claimed } = current;
-		return { ok: true, run: { ...claimed, attempt: started?.attempt ?? 1, spendable } };
+		return { ok: true, run: { ...claimed, attempt: started?.attempt ?? 1 } };
 	});
 }
 

@@ -1,5 +1,5 @@
 import { createPlatformModel, parallelWeb, withFallback } from "@nullfuse/agent";
-import { createDb, MODEL_MARKUP, RUNTIME_HOLD } from "@nullfuse/db";
+import { createDb } from "@nullfuse/db";
 import { TEXT_ONLY } from "@nullfuse/models/media";
 import type { RunnerDeps } from "@nullfuse/runner";
 import {
@@ -88,8 +88,7 @@ export function getDeps(): Promise<RunnerDeps> {
 			decryptEnvValue: (projectId, name, stored) => decryptEnvValue(key, projectId, name, stored),
 			author: { name: env.RUN_AUTHOR_NAME, email: env.RUN_AUTHOR_EMAIL },
 			maxRunningPerUser: env.MAX_RUNNING_PER_USER,
-			creditHold: (ownModel) =>
-				ownModel ? RUNTIME_HOLD : Math.ceil(env.RUN_MAX_COST_USD * 1_000_000 * MODEL_MARKUP) + RUNTIME_HOLD,
+			credits: true,
 			maxDiskMb: env.RUN_MAX_DISK_MB,
 			sandboxHourlyCost,
 			limits: {

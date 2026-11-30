@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Terms of Service" };
 
 export default function TermsPage() {
 	return (
-		<LegalPage title="Terms of Service" updated="30 November 2026">
+		<LegalPage title="Terms of Service" updated="1 December 2026">
 			<p>
 				These terms cover your use of Prefill Code, including this website, the
 				waitlist, and the early access service. They are written to be read. If
@@ -56,19 +56,17 @@ export default function TermsPage() {
 				</li>
 				<li>
 					Each run happens in an isolated sandbox that is deleted when the run
-					ends. A run that is interrupted may keep a temporary snapshot for up
-					to 24 hours so that it can resume. We do not keep copies of your
-					repository.
+					ends. A run that is interrupted resumes from the last commit saved to
+					its branch. We do not keep copies of your repository.
 				</li>
 				<li>
 					We ask only for the GitHub access we need, and only for the
 					repositories you choose.
 				</li>
 				<li>
-					We keep run logs for a limited time and delete your data when you
-					delete your account. The <Link href="/privacy">Privacy Policy</Link>{" "}
-					gives the exact periods and lists the services that process data for
-					us.
+					We keep run logs until you delete the chat or your account. The{" "}
+					<Link href="/privacy">Privacy Policy</Link> gives the details and lists
+					the services that process data for us.
 				</li>
 			</ul>
 

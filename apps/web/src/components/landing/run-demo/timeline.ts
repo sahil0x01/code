@@ -1,29 +1,28 @@
 export type StepStatus = "waiting" | "running" | "done";
 export type Screen = "connect" | "projects" | "task" | "run";
-export type Tab = "log" | "changes" | "recording";
+export type Tab = "log" | "changes";
 export type Scene = ReturnType<typeof sceneAt>;
 
 export const TASK = "Users stay logged in after their session expires";
 
-export const CYCLE_MS = 20500;
-export const FINAL_FRAME_MS = 17500;
+export const CYCLE_MS = 16500;
+export const FINAL_FRAME_MS = 13500;
 
 const STARTING_BALANCE = 200;
-const TOTAL_CREDITS = 86;
+const TOTAL_CREDITS = 12;
 
 const PROJECTS_AT = 800;
 const TASK_AT = 2200;
 const TYPE_START = 2600;
 const TYPE_MS_PER_CHAR = 40;
 const RUN_START = 5200;
-const RUN_END = 16000;
+const RUN_END = 12000;
 
 const stepDefs = [
 	{ label: "Read the repository", start: 5200, end: 6400 },
 	{ label: "Fix the session expiry check", start: 6400, end: 8400 },
-	{ label: "Run the tests", start: 8400, end: 9800 },
-	{ label: "Verify in the browser", start: 9800, end: 15000 },
-	{ label: "Open a pull request", start: 15000, end: 16000 },
+	{ label: "Run the tests", start: 8400, end: 10800 },
+	{ label: "Open a pull request", start: 10800, end: 12000 },
 ];
 
 const logLines = [
@@ -33,13 +32,9 @@ const logLines = [
 	{ at: 7000, text: "> editing src/auth/session.ts" },
 	{ at: 7700, text: "> +2 -1" },
 	{ at: 8500, text: "$ pnpm test" },
-	{ at: 9300, text: "  42 passed" },
-	{ at: 9900, text: "> starting the app on :3000" },
-	{ at: 10500, text: "> opening a browser, signing in" },
-	{ at: 11500, text: "> recording the session expiry" },
-	{ at: 14800, text: "> saved recording" },
-	{ at: 15200, text: "> pushing branch fix-session-expiry" },
-	{ at: 15800, text: "> opening pull request" },
+	{ at: 10600, text: "  42 passed" },
+	{ at: 10900, text: "> pushing branch fix-session-expiry" },
+	{ at: 11700, text: "> opening pull request" },
 ];
 
 function clamp(value: number, min: number, max: number) {
@@ -54,11 +49,7 @@ function screenAt(t: number): Screen {
 }
 
 function tabAt(t: number): Tab {
-	if (t >= 15000) return "log";
-	if (t >= 9800) return "recording";
-	if (t >= 8400) return "log";
-	if (t >= 7400) return "changes";
-	return "log";
+	return t >= 7400 && t < 8400 ? "changes" : "log";
 }
 
 const urls: Record<Screen, string> = {
@@ -97,7 +88,6 @@ export function sceneAt(t: number) {
 			(t >= 5000 && t < RUN_START),
 		typed: TASK.slice(0, typedLength),
 		typing: t >= TYPE_START && typedLength < TASK.length,
-		estimateShown: t >= TYPE_START + TASK.length * TYPE_MS_PER_CHAR,
 		finished: t >= RUN_END,
 		steps: stepDefs.map((step) => ({
 			label: step.label,
@@ -114,7 +104,7 @@ export function sceneAt(t: number) {
 		spent,
 		balance: STARTING_BALANCE - spent,
 		tab,
-		prShown: t >= 16100,
-		noticeShown: t >= 16900,
+		prShown: t >= 12100,
+		noticeShown: t >= 12900,
 	};
 }

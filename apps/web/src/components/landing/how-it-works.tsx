@@ -5,11 +5,11 @@ const steps = [
 	},
 	{
 		title: "Describe the task",
-		body: "Write what you want in plain language and pick a branch. You see the estimated cost before you start.",
+		body: "Write what you want in plain language, then pick a branch and a model.",
 	},
 	{
 		title: "Review the pull request",
-		body: "The agent works in an isolated sandbox, checks its own work in a browser, and opens a pull request with a short video of it working. You get notified when it is done.",
+		body: "The agent works in an isolated sandbox, can run your tests, and opens a pull request for you to review. You can get notified when it is done.",
 	},
 ];
 

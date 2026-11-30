@@ -19,6 +19,7 @@ import {
 	finishRun,
 	githubIdOf,
 	grantFreeCredits,
+	hasClaimedFreeCredits,
 	isInvited,
 	listCreditEntries,
 	listInvites,
@@ -42,8 +43,6 @@ afterAll(async () => {
 	await db.$client.end();
 });
 
-const hold = (own: boolean) => (own ? 150_000 : 6_150_000);
-
 async function chatFor(userId: string, model = "deepseek-flash") {
 	const projectId = await fixtures.project(userId);
 	const result = await createChat(db, { userId, projectId, baseBranch: "main", model, content: "Go" });
@@ -59,35 +58,38 @@ describe("credits", () => {
 		expect(result).toEqual({ ok: false, reason: "no_credits" });
 	});
 
-	it("holds credits while a run works and charges the real cost once it ends", async () => {
+	it("counts what a working run has used, and charges it once it ends", async () => {
 		const userId = await fixtures.user({ credits: 1_000_000 });
 		const created = await chatFor(userId);
 
-		const claimed = await claimRun(db, created.runId, { creditHold: hold });
-		expect(claimed.ok && claimed.run.spendable).toBe(1_000_000);
-		expect(await availableCredits(db, userId)).toBe(0);
+		await claimRun(db, created.runId, { credits: true });
+		expect(await availableCredits(db, userId)).toBe(1_000_000);
 
 		await addRunUsage(db, created.runId, { inputTokens: 10, outputTokens: 10, cost: 100_000 }, 1);
 		await addSandboxCost(db, created.runId, 0, 90_000);
-		await finishRun(db, created.runId, { status: "succeeded", stopReason: "completed" });
-
 		// 100,000 x 1.2 for the model, and two started minutes of runtime.
-		expect(await creditBalance(db, userId)).toBe(1_000_000 - 120_000 - 10_000);
 		expect(await availableCredits(db, userId)).toBe(870_000);
+		expect(await creditBalance(db, userId)).toBe(1_000_000);
+
+		await finishRun(db, created.runId, { status: "succeeded", stopReason: "completed" });
+		expect(await creditBalance(db, userId)).toBe(870_000);
 	});
 
-	it("does not let two runs spend the same credits", async () => {
-		const userId = await fixtures.user({ credits: 1_000_000 });
+	it("lets every run draw on the whole balance, and none start once it is used", async () => {
+		const userId = await fixtures.user({ credits: 100_000 });
 		const first = await chatFor(userId);
 		const second = await chatFor(userId);
+		const third = await chatFor(userId);
 
-		const a = await claimRun(db, first.runId, { creditHold: hold });
-		expect(a.ok).toBe(true);
-		const b = await claimRun(db, second.runId, { creditHold: hold });
-		expect(b).toEqual({ ok: false, reason: "no_credits" });
+		expect((await claimRun(db, first.runId, { credits: true })).ok).toBe(true);
+		expect((await claimRun(db, second.runId, { credits: true })).ok).toBe(true);
+		await addRunUsage(db, first.runId, { inputTokens: 10, outputTokens: 10, cost: 100_000 }, 1);
 
-		const [row] = await db.select().from(run).where(eq(run.id, second.runId));
+		expect(await claimRun(db, third.runId, { credits: true })).toEqual({ ok: false, reason: "no_credits" });
+		const [row] = await db.select().from(run).where(eq(run.id, third.runId));
 		expect(row).toMatchObject({ status: "failed", stopReason: "cost-limit", error: OUT_OF_CREDITS });
+		const more = await addMessage(db, { userId, chatId: third.chatId, model: "deepseek-flash", content: "More" });
+		expect(more).toEqual({ ok: false, reason: "no_credits" });
 	});
 
 	it("charges only runtime on the user's own model", async () => {
@@ -97,8 +99,8 @@ describe("credits", () => {
 		if (!created.ok) throw new Error(created.reason);
 		await db.update(run).set({ model: "own:00000000-0000-0000-0000-000000000000" }).where(eq(run.id, created.runId));
 
-		const claimed = await claimRun(db, created.runId, { creditHold: hold });
-		expect(claimed.ok && claimed.run.spendable).toBe(150_000);
+		const claimed = await claimRun(db, created.runId, { credits: true });
+		expect(claimed.ok).toBe(true);
 		await addRunUsage(db, created.runId, { inputTokens: 10, outputTokens: 10, cost: 500_000 }, 1);
 		await addSandboxCost(db, created.runId, 0, 1);
 		await finishRun(db, created.runId, { status: "succeeded", stopReason: "completed" });
@@ -109,7 +111,7 @@ describe("credits", () => {
 		const userId = await fixtures.user({ credits: 8_000 });
 		const created = await chatFor(userId);
 		await db.update(run).set({ model: "own:00000000-0000-0000-0000-000000000000" }).where(eq(run.id, created.runId));
-		await claimRun(db, created.runId, { creditHold: hold });
+		await claimRun(db, created.runId, { credits: true });
 		const call = { runId: created.runId, userId, attempt: 1, cost: 1_000, limited: true };
 
 		// Six searches cost 7,200 with the markup. A seventh would need 8,400.
@@ -141,7 +143,7 @@ describe("credits", () => {
 		if (!next.ok) throw new Error(next.reason);
 		await cancelRun(db, userId, next.runId);
 
-		await claimRun(db, created.runId, { creditHold: hold });
+		await claimRun(db, created.runId, { credits: true });
 		await addSandboxCost(db, created.runId, 0, 30_000);
 		await finishRun(db, created.runId, { status: "failed", stopReason: "error" });
 		await settleRuns(db, "all");
@@ -152,7 +154,7 @@ describe("credits", () => {
 	it("charges a run the sweep gives up on", async () => {
 		const userId = await fixtures.user({ credits: 1_000_000 });
 		const created = await chatFor(userId);
-		await claimRun(db, created.runId, { creditHold: hold });
+		await claimRun(db, created.runId, { credits: true });
 		await addSandboxCost(db, created.runId, 0, 60_000);
 		await db.update(run).set({ heartbeatAt: new Date(Date.now() - 600_000) }).where(eq(run.id, created.runId));
 		await sweepStaleRuns(db, { staleMs: 60_000, maxAttempts: 1, runId: created.runId });
@@ -168,6 +170,17 @@ describe("credits", () => {
 		expect(await grantFreeCredits(db, { userId: again, githubId, amount: 2_000_000 })).toBe(false);
 		expect(await creditBalance(db, first)).toBe(2_000_000);
 		expect(await creditBalance(db, again)).toBe(0);
+	});
+
+	it("stops giving free credits at the monthly limit, without using up the account's claim", async () => {
+		const githubId = randomInt(1, 2 ** 40);
+		const userId = await fixtures.user({ credits: 0 });
+		const input = { userId, githubId, amount: 2_000_000 };
+		expect(await grantFreeCredits(db, { ...input, monthlyLimit: 0 })).toBe(false);
+		expect(await hasClaimedFreeCredits(db, githubId)).toBe(false);
+		expect(await grantFreeCredits(db, { ...input, monthlyLimit: 1_000_000 })).toBe(true);
+		expect(await hasClaimedFreeCredits(db, githubId)).toBe(true);
+		expect(await creditBalance(db, userId)).toBe(2_000_000);
 	});
 
 	it("adds granted credits, and lists balances and entries", async () => {

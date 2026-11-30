@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import { show } from "./app-window";
 import { type Scene, type StepStatus, type Tab, TASK } from "./timeline";
 
@@ -11,7 +10,6 @@ const boxStyle: Record<StepStatus, string> = {
 const tabs: { id: Tab; label: string }[] = [
 	{ id: "log", label: "Log" },
 	{ id: "changes", label: "Changes" },
-	{ id: "recording", label: "Recording" },
 ];
 
 function ScreenHeader({
@@ -119,12 +117,7 @@ export function TaskScreen({ scene }: { scene: Scene }) {
 						)}
 					</div>
 				</div>
-				<div className="flex flex-wrap items-center justify-between gap-3">
-					<span
-						className={`font-mono text-xs text-muted ${show(scene.estimateShown)}`}
-					>
-						Estimated cost: 60 to 90 credits
-					</span>
+				<div className="flex flex-wrap items-center justify-end gap-3">
 					<FakeButton pressed={scene.pressed}>Start run</FakeButton>
 				</div>
 			</div>
@@ -132,70 +125,7 @@ export function TaskScreen({ scene }: { scene: Scene }) {
 	);
 }
 
-function RecordingPane({
-	active,
-	playing,
-}: {
-	active: boolean;
-	playing: boolean;
-}) {
-	const videoRef = useRef<HTMLVideoElement>(null);
-	const [failed, setFailed] = useState(false);
-
-	useEffect(() => {
-		if (active && videoRef.current) {
-			videoRef.current.currentTime = 0;
-		}
-	}, [active]);
-
-	useEffect(() => {
-		const video = videoRef.current;
-		if (!video) return;
-		if (active && playing) {
-			void video.play().catch(() => {});
-		} else {
-			video.pause();
-		}
-	}, [active, playing]);
-
-	if (failed) {
-		return (
-			<div className="flex h-full items-center justify-center p-4 text-center font-mono text-xs text-muted">
-				recording unavailable
-			</div>
-		);
-	}
-
-	return (
-		<div className="relative h-full bg-background">
-			<video
-				ref={videoRef}
-				src="/demo/verification.mp4"
-				poster="/demo/poster.jpg"
-				muted
-				loop
-				playsInline
-				preload="auto"
-				onError={() => setFailed(true)}
-				className="h-full w-full object-contain"
-			/>
-			{active && (
-				<span className="absolute left-2 top-2 flex items-center gap-1.5 bg-background px-2 py-1 font-mono text-[10px] uppercase">
-					<span className="blink size-2 bg-red" />
-					rec
-				</span>
-			)}
-		</div>
-	);
-}
-
-export function RunScreen({
-	scene,
-	playing,
-}: {
-	scene: Scene;
-	playing: boolean;
-}) {
+export function RunScreen({ scene }: { scene: Scene }) {
 	return (
 		<>
 			<ScreenHeader crumbs="Runs / #128" balance={scene.balance} />
@@ -286,14 +216,6 @@ export function RunScreen({
 							</div>
 						</div>
 
-						<div
-							className={`h-full ${scene.tab === "recording" ? "" : "hidden"}`}
-						>
-							<RecordingPane
-								active={scene.tab === "recording"}
-								playing={playing}
-							/>
-						</div>
 					</div>
 				</div>
 			</div>
@@ -307,7 +229,7 @@ export function RunScreen({
 				</div>
 				<div className="flex items-center gap-3">
 					<span className="font-mono text-xs text-muted">
-						+2 -1, 42 tests passed, video attached
+						+2 -1, 42 tests passed
 					</span>
 					<FakeButton>View on GitHub</FakeButton>
 				</div>

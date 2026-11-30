@@ -21,6 +21,10 @@ export const env = createEnv({
 		ADMIN_GITHUB_IDS: z.string().optional(),
 		// Only invited GitHub accounts may sign in. Self-hosters may turn it off.
 		INVITE_ONLY: z.stringbool().default(true),
+		// For people who sign up without an invite: how many accounts get free credits each month,
+		// and how old their GitHub account must be.
+		FREE_CREDITS_PER_MONTH: z.coerce.number().int().min(0).default(50),
+		FREE_CREDITS_MIN_ACCOUNT_DAYS: z.coerce.number().int().min(0).default(30),
 		// For self-hosting: lets users add a model server on your own network.
 		ALLOW_PRIVATE_MODEL_URLS: z.stringbool().default(false),
 		// Screen recordings can be watched only when all four are set.
@@ -46,6 +50,8 @@ export const env = createEnv({
 		ALLOW_PRIVATE_MODEL_URLS: process.env.ALLOW_PRIVATE_MODEL_URLS,
 		ADMIN_GITHUB_IDS: process.env.ADMIN_GITHUB_IDS,
 		INVITE_ONLY: process.env.INVITE_ONLY,
+		FREE_CREDITS_PER_MONTH: process.env.FREE_CREDITS_PER_MONTH,
+		FREE_CREDITS_MIN_ACCOUNT_DAYS: process.env.FREE_CREDITS_MIN_ACCOUNT_DAYS,
 		R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
 		R2_BUCKET: process.env.R2_BUCKET,
 		R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,

@@ -106,6 +106,16 @@ Build the Agent37 templates once (see `agent37.md`), then fill in `.env.worker` 
 Add `PARALLEL_API_KEY` to let the agent search the web (see `web-access.md`).
 The worker starts with the rest of the stack in step 4.
 
+Credits are the only limit on what a user spends on our models: runs share one balance and stop when it
+is used up, which can leave it slightly below zero. Other settings, all optional:
+
+| Setting | File | Default | What |
+| --- | --- | --- | --- |
+| `MAX_RUNNING_PER_USER` | `.env.worker` | 5 | runs one user has working at once |
+| `WORKER_CONCURRENCY` | `.env.worker` | 10 | runs at once for everyone; keep it within your Agent37 sandbox limit |
+| `FREE_CREDITS_PER_MONTH` | `.env.production` | 50 | accounts without an invite that get free credits each month |
+| `FREE_CREDITS_MIN_ACCOUNT_DAYS` | `.env.production` | 30 | how old such an account's GitHub account must be |
+
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env.production logs -f worker
 ```
