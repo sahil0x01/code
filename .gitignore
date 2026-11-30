@@ -6,12 +6,12 @@ dist
 .env.*
 !.env.example
 !.env.production.example
+!.env.worker.example
 .DS_Store
 PLAN.md
 docs/INTERVIEW.md
 docs/ARCHITECTURE.md
 .vercel
-.trigger/
 
 # Private interview notes
 internal_doc.md

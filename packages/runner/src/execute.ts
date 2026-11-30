@@ -52,6 +52,7 @@ import {
 	setVerification,
 	setWorkingBranchIfUnset,
 	touchRun,
+	MODEL_MARKUP,
 } from "@nullfuse/db";
 import { type ModelInputs, TEXT_ONLY } from "@nullfuse/models/media";
 import { isOwnModelKey } from "@nullfuse/models/providers";
@@ -94,6 +95,8 @@ export type RunnerDeps = {
 	/** The run fails when the workspace is bigger than this. */
 	maxDiskMb?: number;
 	maxRunningPerUser?: number;
+	/** The most credits one run may set aside. Without it, runs spend no credits. */
+	creditHold?: (ownModel: boolean) => number;
 	/** What an hour of sandbox costs, in millionths of a dollar. Left out when it is free. */
 	sandboxHourlyCost?: { plain: number; browser: number };
 	/** Opens the chat's PR. Returns null when the branch has nothing to propose yet. */
@@ -325,13 +328,15 @@ function pullRequestBody(
 	return parts.join("\n\n");
 }
 
-const overBudget = (maxCost: number): RunOutcome => ({
+const overBudget = (maxCost: number, creditLimited = false): RunOutcome => ({
 	status: "failed",
 	stopReason: "cost-limit",
-	error: `Stopped: reached the spending cap of $${(maxCost / 1_000_000).toFixed(2)} for one run.`,
+	error: creditLimited
+		? "Stopped: used the rest of your credits. Ask for more credits, then send a message to carry on."
+		: `Stopped: reached the spending cap of $${(maxCost / 1_000_000).toFixed(2)} for one run.`,
 });
 
-function outcomeFor(agent: AgentRun, maxCost: number): RunOutcome {
+function outcomeFor(agent: AgentRun, maxCost: number, creditLimited = false): RunOutcome {
 	const base = { stopReason: agent.stoppedBy, text: agent.text };
 	switch (agent.stoppedBy) {
 		case "completed":
@@ -343,7 +348,7 @@ function outcomeFor(agent: AgentRun, maxCost: number): RunOutcome {
 		case "token-budget":
 			return { ...base, status: "failed", error: "Stopped: reached the token budget." };
 		case "cost-limit":
-			return { ...base, ...overBudget(maxCost) };
+			return { ...base, ...overBudget(maxCost, creditLimited) };
 		case "timeout":
 			return { ...base, status: "failed", error: "Stopped: ran out of time." };
 	}
@@ -356,6 +361,7 @@ async function perform(
 	signal: AbortSignal | undefined,
 	track: (sandbox: Sandbox, hourlyCost: number) => void,
 	fence: { superseded: boolean },
+	spendable: number | null,
 ): Promise<RunOutcome> {
 	const context = await loadRunContext(deps.db, runId);
 	if (!context) return failed("The chat no longer exists.");
@@ -407,8 +413,12 @@ async function perform(
 		token,
 	};
 
-	const limits = { ...DEFAULT_LIMITS, ...deps.limits, ...(own?.maxTokens && { maxTokens: own.maxTokens }) };
 	const before = await getRunProgress(deps.db, runId);
+	const configured = { ...DEFAULT_LIMITS, ...deps.limits, ...(own?.maxTokens && { maxTokens: own.maxTokens }) };
+	// Our models may spend only what the user's credits allow; their own model pays only for runtime.
+	const creditCap = spendable === null || own ? undefined : before.cost + Math.floor(spendable / MODEL_MARKUP);
+	const limits = { ...configured, maxCost: Math.min(configured.maxCost, creditCap ?? Infinity) };
+	const creditLimited = creditCap !== undefined && creditCap < configured.maxCost;
 	if (before.steps >= limits.maxSteps) {
 		return { status: "failed", stopReason: "step-limit", error: "Stopped: reached the step limit." };
 	}
@@ -416,7 +426,7 @@ async function perform(
 		return { status: "failed", stopReason: "token-budget", error: "Stopped: reached the token budget." };
 	}
 
-	if (before.cost >= limits.maxCost) return clean(overBudget(limits.maxCost));
+	if (before.cost >= limits.maxCost) return clean(overBudget(limits.maxCost, creditLimited));
 
 	// A run that can change things may need proof, which is recorded in a browser.
 	let image = deps.image;
@@ -581,7 +591,6 @@ async function perform(
 				: modelCost(
 						priceModel(step.response?.modelId, context.run.model),
 						{ inputTokens, outputTokens, cachedInputTokens: inputTokenDetails?.cacheReadTokens ?? 0 },
-						new Date(),
 					);
 			costs.set(step, cost);
 		}
@@ -762,7 +771,7 @@ async function perform(
 
 	if (readOnly) {
 		if (agentError !== undefined || !agent) return clean(failed(explain(agentError)));
-		return clean(outcomeFor(agent, limits.maxCost));
+		return clean(outcomeFor(agent, limits.maxCost, creditLimited));
 	}
 
 	if (diskExceeded) {
@@ -812,7 +821,7 @@ async function perform(
 	if (agentError !== undefined || !agent) {
 		return clean(failed([explain(agentError), saveError].filter(Boolean).join(" ")));
 	}
-	const outcome = outcomeFor(agent, limits.maxCost);
+	const outcome = outcomeFor(agent, limits.maxCost, creditLimited);
 	if (saveError === undefined) return clean(outcome);
 	return clean({
 		...outcome,
@@ -827,9 +836,12 @@ export async function executeRun(
 	runId: string,
 	options: { signal?: AbortSignal } = {},
 ): Promise<ExecuteResult> {
-	const claim = await claimRun(deps.db, runId, { maxRunningPerUser: deps.maxRunningPerUser });
+	const claim = await claimRun(deps.db, runId, {
+		maxRunningPerUser: deps.maxRunningPerUser,
+		creditHold: deps.creditHold,
+	});
 	if (!claim.ok) return { claimed: false, reason: claim.reason };
-	const { attempt } = claim.run;
+	const { attempt, spendable } = claim.run;
 
 	let sandbox: Sandbox | undefined;
 	let billing: { since: number; hourly: number } | undefined;
@@ -846,6 +858,7 @@ export async function executeRun(
 				billing = { since: Date.now(), hourly };
 			},
 			fence,
+			spendable,
 		);
 	} catch (error) {
 		// No room for a sandbox yet: the run waits in the queue instead of failing.
@@ -855,9 +868,10 @@ export async function executeRun(
 		outcome = failed(describe(error));
 	} finally {
 		await sandbox?.destroy();
-		if (billing && billing.hourly > 0) {
-			const cost = Math.round(((Date.now() - billing.since) / 3_600_000) * billing.hourly);
-			await addSandboxCost(deps.db, runId, cost).catch((error) =>
+		if (billing) {
+			const ms = Date.now() - billing.since;
+			const cost = Math.round((ms / 3_600_000) * billing.hourly);
+			await addSandboxCost(deps.db, runId, cost, ms).catch((error) =>
 				console.warn("could not save the sandbox cost", describe(error)),
 			);
 		}

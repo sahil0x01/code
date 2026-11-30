@@ -1,9 +1,9 @@
 import "server-only";
 import { loadPull, stepMerge } from "@nullfuse/pulls";
-import { getChatForUser, requestMerge } from "@nullfuse/db";
+import { getChatForUser, mergeSinceOf, requestMerge } from "@nullfuse/db";
 import { getInstallationOctokit } from "@/lib/github-app";
 import { db } from "@/server/db";
-import { enqueueRun } from "@/server/enqueue";
+import { enqueueRun, watchMerge } from "@/server/enqueue";
 
 export type MergeStart = { ok: true } | { ok: false; message: string };
 
@@ -28,5 +28,7 @@ export async function startMergeFor(userId: string, chatId: string, sha?: string
 	await stepMerge({ db, github, enqueue: enqueueRun }, chatId).catch((error) =>
 		console.error("merge step failed", error),
 	);
+	const since = await mergeSinceOf(db, chatId);
+	if (since) await watchMerge(chatId, since);
 	return { ok: true };
 }

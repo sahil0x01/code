@@ -33,10 +33,10 @@ export type AgentLimits = {
 
 // Placeholders until credits (Phase 8) set a real cap per run.
 export const DEFAULT_LIMITS: AgentLimits = {
-	maxSteps: 100,
-	maxTokens: 2_000_000,
-	timeoutMs: 15 * 60_000,
-	maxCost: 1_000_000,
+	maxSteps: 400,
+	maxTokens: 50_000_000,
+	timeoutMs: 90 * 60_000,
+	maxCost: 5_000_000,
 };
 
 export type AgentStep = StepResult<AgentTools>;

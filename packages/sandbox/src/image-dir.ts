@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 /**
- * Finds the folder with the Dockerfiles. A bundler (Trigger.dev) moves this code into a
+ * Finds the folder with the Dockerfiles. A bundler may move this code into a
  * build folder, so when it is not next to the source, the repository above is searched.
  */
 export function findImageDir(from: string) {

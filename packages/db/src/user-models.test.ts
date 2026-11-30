@@ -7,9 +7,11 @@ import {
 	createChat,
 	deleteUserModel,
 	exportAccountData,
+	getModelSource,
 	getUserModelSecret,
 	listRuns,
 	listUserModels,
+	setModelSource,
 	MAX_USER_MODELS,
 	user,
 	userModel,
@@ -74,6 +76,7 @@ describe("user models", () => {
 		const row = model(userId, "My Claude");
 		await addUserModel(db, row);
 		const input = { userId, projectId, baseBranch: "main", content: "Fix it" };
+		expect(await setModelSource(db, userId, "own")).toBe(true);
 
 		const created = await createChat(db, { ...input, model: `own:${row.id}` });
 		if (!created.ok) throw new Error(created.reason);
@@ -93,5 +96,28 @@ describe("user models", () => {
 			reason: "model_removed",
 		});
 		expect((await listRuns(db, userId, created.chatId))[0]?.modelLabel).toBe("My Claude");
+	});
+
+	it("uses either our models or the user's own keys, never both", async () => {
+		const userId = await fixtures.user();
+		const projectId = await fixtures.project(userId);
+		const input = { userId, projectId, baseBranch: "main", content: "Fix it" };
+		const row = model(userId, "Mine");
+
+		expect(await getModelSource(db, userId)).toBe("credits");
+		// Own keys need a saved model first.
+		expect(await setModelSource(db, userId, "own")).toBe(false);
+		await addUserModel(db, row);
+		expect(await createChat(db, { ...input, model: `own:${row.id}` })).toEqual({ ok: false, reason: "wrong_source" });
+
+		expect(await setModelSource(db, userId, "own")).toBe(true);
+		expect(await createChat(db, { ...input, model: "deepseek-flash" })).toEqual({ ok: false, reason: "wrong_source" });
+		const created = await createChat(db, { ...input, model: `own:${row.id}` });
+		expect(created.ok).toBe(true);
+
+		// Removing the last model switches back to credits.
+		await deleteUserModel(db, userId, row.id);
+		expect(await getModelSource(db, userId)).toBe("credits");
+		expect((await createChat(db, { ...input, model: "deepseek-flash" })).ok).toBe(true);
 	});
 });

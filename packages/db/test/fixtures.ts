@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
-import { createDb, installation, project, user } from "../src/index";
+import { createDb, creditEntry, installation, project, user } from "../src/index";
 import { testDatabase } from "./database-url";
 
 export function connect() {
@@ -17,12 +17,14 @@ export class Fixtures {
 
 	constructor(private db: TestDb) {}
 
-	async user() {
+	async user(options: { credits?: number } = {}) {
 		const id = `test-${randomUUID()}`;
 		await this.db
 			.insert(user)
 			.values({ id, name: "Test User", email: `${id}@example.test` });
 		this.userIds.push(id);
+		const credits = options.credits ?? 1_000_000_000;
+		if (credits !== 0) await this.db.insert(creditEntry).values({ userId: id, amount: credits, kind: "grant" });
 		return id;
 	}
 

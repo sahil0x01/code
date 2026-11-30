@@ -63,7 +63,12 @@ type Choice = { value: string; onChange(value: string): void };
 
 export type OwnModelOption = { id: string; label: string };
 
-export function ModelPicker({ value, onChange, own }: Choice & { own: OwnModelOption[] }) {
+export function ModelPicker({
+	value,
+	onChange,
+	own,
+	source,
+}: Choice & { own: OwnModelOption[]; source: "credits" | "own" }) {
 	// A removed model stays selected, so a message is never moved to another one unnoticed.
 	const removed = isOwnModelKey(value) && !own.some((option) => ownModelKey(option.id) === value);
 	return (
@@ -77,14 +82,15 @@ export function ModelPicker({ value, onChange, own }: Choice & { own: OwnModelOp
 			onChange={(event) => onChange(event.target.value)}
 		>
 			{removed && <option value={value}>Removed model</option>}
-			<optgroup label="Prefill">
-				{MODELS.map((option) => (
-					<option key={option.id} value={option.id}>
-						{option.label}
-					</option>
-				))}
-			</optgroup>
-			{own.length > 0 && (
+			{source === "credits" ? (
+				<optgroup label="Prefill credits">
+					{MODELS.map((option) => (
+						<option key={option.id} value={option.id}>
+							{option.label}
+						</option>
+					))}
+				</optgroup>
+			) : (
 				<optgroup label="Your keys">
 					{own.map((option) => (
 						<option key={option.id} value={ownModelKey(option.id)}>

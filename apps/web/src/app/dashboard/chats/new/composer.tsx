@@ -14,11 +14,7 @@ import { AttachButton, AttachmentList, DropHint, useAttachments } from "@/compon
 import { MessageBox } from "@/components/dashboard/message-box";
 import { PixelIcon } from "@/components/ui/pixel-icon";
 import { Tooltip } from "@/components/ui/tooltip";
-import {
-	DEFAULT_MODEL_ID,
-	DEFAULT_REASONING,
-	MAX_MESSAGE_LENGTH,
-} from "@/lib/chat";
+import { DEFAULT_REASONING, MAX_MESSAGE_LENGTH } from "@/lib/chat";
 import { IssuePicker } from "./issue-picker";
 
 type ProjectOption = {
@@ -31,11 +27,13 @@ type Props = {
 	projects: ProjectOption[];
 	initialProjectId: string;
 	ownModels: OwnModelOption[];
+	source: "credits" | "own";
+	initialModel: string;
 };
 
 const initialState: ChatState = { status: "idle" };
 
-export function Composer({ projects, initialProjectId, ownModels }: Props) {
+export function Composer({ projects, initialProjectId, ownModels, source, initialModel }: Props) {
 	const attachments = useAttachments();
 	const [state, formAction, pending] = useActionState(
 		(previous: ChatState, formData: FormData) => startChat(previous, attachments.attach(formData)),
@@ -48,7 +46,7 @@ export function Composer({ projects, initialProjectId, ownModels }: Props) {
 			projects.find((project) => project.id === initialProjectId)
 				?.defaultBranch ?? "main",
 	);
-	const [model, setModel] = useState<string>(DEFAULT_MODEL_ID);
+	const [model, setModel] = useState<string>(initialModel);
 	const [content, setContent] = useState("");
 	const [reasoning, setReasoning] = useState<string>(DEFAULT_REASONING);
 	// The issue the message was filled from; the pull request will close it.
@@ -144,7 +142,7 @@ export function Composer({ projects, initialProjectId, ownModels }: Props) {
 					</Tooltip>
 
 					<AttachButton attachments={attachments} />
-					<ModelPicker value={model} onChange={setModel} own={ownModels} />
+					<ModelPicker value={model} onChange={setModel} own={ownModels} source={source} />
 					<ReasoningPicker value={reasoning} onChange={setReasoning} />
 					<RunToggles />
 

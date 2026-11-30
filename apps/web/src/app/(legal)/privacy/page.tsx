@@ -7,11 +7,10 @@ export const metadata: Metadata = { title: "Privacy Policy" };
 
 export default function PrivacyPage() {
 	return (
-		<LegalPage title="Privacy Policy" updated="27 November 2026">
+		<LegalPage title="Privacy Policy" updated="30 November 2026">
 			<p>
-				This policy explains what Prefill Code does with your data. It
-				describes what is live today: a website and a waitlist. We keep it short
-				because we collect very little.
+				This policy explains what Prefill Code does with your data: the website,
+				the waitlist, and the app that invited people sign in to.
 			</p>
 
 			<h2>Who is responsible</h2>
@@ -27,15 +26,28 @@ export default function PrivacyPage() {
 					you entered it.
 				</li>
 				<li>
+					<strong>Your account.</strong> When you sign in with GitHub: your GitHub
+					id, name, email and avatar, and a GitHub token we store encrypted. For
+					each sign-in we keep your IP address and browser type, until you sign
+					out or the session ends.
+				</li>
+				<li>
+					<strong>Your work.</strong> The repositories you connect, your chats,
+					messages and attached files, what each run did (the steps, commands and
+					their output), its cost, your credit history, and project variables you
+					add, which we store encrypted.
+				</li>
+				<li>
 					<strong>Server logs.</strong> Like any website, our server records
 					your IP address, the time, the page you asked for, and your browser
 					type. We use this for security and to fix problems.
 				</li>
 			</ul>
 			<p>
-				That is all. We have no accounts yet, no advertising, and no analytics.
-				The website sets no cookies. It saves your light or dark theme choice in
-				your own browser, and that choice is never sent to us.
+				We have no advertising and no analytics. Signing in sets a session
+				cookie, which is needed for the app to work. The website saves your
+				light or dark theme choice in your own browser, and that choice is
+				never sent to us.
 			</p>
 
 			<h2>Why we use it</h2>
@@ -46,6 +58,11 @@ export default function PrivacyPage() {
 					else.
 				</li>
 				<li>
+					We use your account and your work to run the service you asked for:
+					to sign you in, do the tasks you give the agent, open pull requests,
+					and charge credits.
+				</li>
+				<li>
 					We use server logs to keep the site secure and working, which is a
 					legitimate interest of ours.
 				</li>
@@ -54,13 +71,30 @@ export default function PrivacyPage() {
 			<h2>Who handles it for us</h2>
 			<ul>
 				<li>
-					<strong>Vercel</strong> runs our website. Pages are delivered from servers
-					around the world, and the code that handles the waitlist form runs in{" "}
-					{site.hostingLocation}. Vercel also keeps the request logs.
+					<strong>Our own server</strong>, a rented virtual server, runs the
+					website and keeps its logs. <strong>Cloudflare</strong> stores run
+					recordings (R2).
 				</li>
 				<li>
-					<strong>Neon</strong> stores our database. Your waitlist email is kept
-					there, in {site.hostingLocation}.
+					<strong>Neon</strong> stores our database, in {site.hostingLocation}.
+				</li>
+				<li>
+					Our own server also runs the background worker that carries out
+					your tasks.
+				</li>
+				<li>
+					<strong>Agent37</strong> provides the temporary sandbox each run works
+					in. Your repository, project variables and the commands the agent runs
+					are there only while the run lasts.
+				</li>
+				<li>
+					<strong>Venice</strong> serves our AI models. When you use one, your
+					messages and the code and output the agent reads are sent to Venice to
+					get its answer.
+				</li>
+				<li>
+					<strong>GitHub</strong> signs you in and holds your repositories. The
+					agent reads and pushes code there through our GitHub App.
 				</li>
 				<li>
 					<strong>Resend</strong> sends our emails. When we write to you, your
@@ -79,8 +113,14 @@ export default function PrivacyPage() {
 					longer need the waitlist, whichever comes first.
 				</li>
 				<li>
-					Server logs: kept by Vercel for a short time, never more than 30 days.
-					We keep no separate copy.
+					Your account and your work: until you delete them. Deleting a chat
+					deletes its messages and runs; deleting your account deletes all of it.
+					A record that your GitHub account already received free credits is
+					kept, holding only the numeric GitHub id.
+				</li>
+				<li>
+					Server logs: kept on our server in a few small files that are
+					overwritten as new logs come in. We keep no other copy.
 				</li>
 			</ul>
 
@@ -95,19 +135,18 @@ export default function PrivacyPage() {
 
 			<h2>How we protect it</h2>
 			<p>
-				Connections to this site use HTTPS. The database that holds the waitlist
-				accepts only encrypted connections and requires a password. We keep only
-				what is listed here.
+				Connections to this site use HTTPS. The database accepts only encrypted
+				connections and requires a password. Tokens, keys and project variables
+				are encrypted before they are stored. Each run works in its own sandbox,
+				which is deleted when the run ends. We keep only what is listed here.
 			</p>
 
-			<h2>When the product launches</h2>
+			<h2>Your code</h2>
 			<p>
-				Accounts and coding runs will bring more data and more services. Before
-				we use them, we will update this policy to say what we collect, which
-				services process it, and for how long. The commitments in our{" "}
-				<Link href="/terms">Terms of Service</Link> apply from the start: we do
-				not use your code to train models, we do not keep copies of your
-				repository, and you can delete your account and your data.
+				The commitments in our <Link href="/terms">Terms of Service</Link> apply:
+				we do not use your code to train models, we do not keep copies of your
+				repository outside the run that is working on it, and you can delete
+				your account and your data. You can download your data from Settings.
 			</p>
 			<p>
 				To show proof of work that needs seeing, a run records a video and

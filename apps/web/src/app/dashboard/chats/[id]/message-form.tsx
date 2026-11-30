@@ -20,6 +20,7 @@ type Props = {
 	/** The run working right now, which can be stopped from here. */
 	running?: { id: string; stopping: boolean };
 	ownModels: OwnModelOption[];
+	source: "credits" | "own";
 	projectId: string;
 	/** The chat's branch, or the base branch until it has one. */
 	branch: string;
@@ -35,6 +36,7 @@ export function MessageForm({
 	defaultReasoning,
 	running,
 	ownModels,
+	source,
 	projectId,
 	branch,
 	canMerge,
@@ -95,7 +97,7 @@ export function MessageForm({
 
 					<div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-2 pb-2.5">
 						<AttachButton attachments={attachments} />
-						<ModelPicker value={model} onChange={setModel} own={ownModels} />
+						<ModelPicker value={model} onChange={setModel} own={ownModels} source={source} />
 						<ReasoningPicker value={reasoning} onChange={setReasoning} />
 						<RunToggles />
 

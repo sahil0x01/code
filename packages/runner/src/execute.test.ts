@@ -19,6 +19,8 @@ import {
 	requestStop,
 	run as runTable,
 	sweepStaleRuns,
+	creditBalance,
+	creditEntry,
 } from "@nullfuse/db";
 import { connect, Fixtures } from "@nullfuse/db/testing";
 import {
@@ -799,6 +801,21 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		expect(model.doGenerateCalls).toHaveLength(0);
 	});
 
+	it("stops when the user's credits run out, and charges what was used", async () => {
+		const { userId, chatId, runId } = await setup();
+		await db.insert(creditEntry).values({ userId, amount: 100 - (await creditBalance(db, userId)), kind: "grant" });
+		const model = new MockLanguageModelV4({
+			doGenerate: async () => toolCalls({ name: "bash", input: { command: "true" } }),
+		});
+
+		await executeRun(deps(model, { creditHold: () => 10_000_000 }), runId);
+
+		const [row] = await listRuns(db, userId, chatId);
+		expect(row).toMatchObject({ status: "failed", stopReason: "cost-limit" });
+		expect(row?.error).toMatch(/rest of your credits/);
+		expect(await creditBalance(db, userId)).toBeLessThan(0);
+	});
+
 	it("saves what the model and the sandbox cost", async () => {
 		const { userId, chatId, runId } = await setup();
 		const model = new MockLanguageModelV4({ doGenerate: [answer("done")] });
@@ -806,8 +823,8 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		await executeRun(deps(model, { sandboxHourlyCost: { plain: 3_600_000_000, browser: 0 } }), runId);
 
 		const [row] = await listRuns(db, userId, chatId);
-		// 100 new input and 20 output tokens at the Pro price, doubled in peak hours.
-		expect([106, 211]).toContain(row?.modelCost);
+		// 100 new input and 20 output tokens at Venice's Pro price.
+		expect(row?.modelCost).toBe(231);
 		expect(row?.sandboxCost).toBeGreaterThan(0);
 		const [step] = await listRunSteps(db, userId, runId);
 		expect(step?.cost).toBe(row?.modelCost);

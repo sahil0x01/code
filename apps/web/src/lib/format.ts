@@ -10,3 +10,9 @@ export function formatCost(micro: number) {
 	const dollars = micro / 1_000_000;
 	return `$${dollars.toFixed(dollars < 1 ? 3 : 2)}`;
 }
+
+/** From millionths of a dollar to credits (a cent each), to a tenth of a credit. */
+export function formatCredits(micro: number) {
+	const credits = Math.round(micro / 1_000) / 10;
+	return credits.toLocaleString("en", { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+}

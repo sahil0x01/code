@@ -5,27 +5,28 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "dev": "trigger dev",
-    "test": "vitest run"
+    "dev": "node --env-file-if-exists=.env --import tsx --watch src/main.ts",
+    "test": "vitest run",
+    "start": "node --import tsx src/main.ts"
   },
   "dependencies": {
     "@nullfuse/agent": "workspace:*",
-    "@nullfuse/pulls": "workspace:*",
     "@nullfuse/db": "workspace:*",
     "@nullfuse/models": "workspace:*",
+    "@nullfuse/pulls": "workspace:*",
     "@nullfuse/runner": "workspace:*",
     "@nullfuse/sandbox": "workspace:*",
     "@nullfuse/secrets": "workspace:*",
     "@nullfuse/storage": "workspace:*",
     "@octokit/auth-app": "^8.3.1",
-    "@trigger.dev/sdk": "^4.8.10",
+    "graphile-worker": "^0.18.0",
     "octokit": "^5.0.5",
+    "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@trigger.dev/build": "^4.8.10",
     "@types/node": "^24.19.2",
-    "trigger.dev": "4.8.10",
+    "drizzle-orm": "^0.45.4",
     "typescript": "^5.9.3",
     "vitest": "^5.1.1"
   }

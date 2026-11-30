@@ -1,5 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { isOwnModelKey } from "@nullfuse/models/providers";
 import { loadAttachments } from "./attachments";
+import { availableCredits, lockCredits, runCharge, settleRuns } from "./credits";
 import type { Db } from "./index";
 import {
 	type ChangedFile,
@@ -29,12 +31,22 @@ export type ClaimResult =
 				model: string;
 				/** Which start this is. Passed back on every write, so an old worker cannot touch a newer attempt. */
 				attempt: number;
+				/** Credits this attempt may spend, when credits are on. */
+				spendable: number | null;
 			};
 	  }
 	| {
 			ok: false;
-			reason: "not_found" | "not_queued" | "busy" | "not_next" | "user_busy" | "waiting_turn";
+			reason: "not_found" | "not_queued" | "busy" | "not_next" | "user_busy" | "waiting_turn" | "no_credits";
 	  };
+
+export const OUT_OF_CREDITS = "You are out of credits, so this run did not start. Ask for more credits, then send it again.";
+
+export type ClaimOptions = {
+	maxRunningPerUser?: number;
+	/** The most credits one run may set aside, by whether it uses the user's own model. */
+	creditHold?: (ownModel: boolean) => number;
+};
 
 // A waiting run is tried every few seconds. One not tried for this long has nobody
 // waiting for it, so it no longer holds back newer runs.
@@ -42,7 +54,7 @@ const WAITING_FRESH_MS = 60_000;
 
 // Lock order is always chat first, then run, so a claim, a finish and a delete
 // can never wait on each other in a circle.
-export function claimRun(db: Db, runId: string, options: { maxRunningPerUser?: number } = {}) {
+export function claimRun(db: Db, runId: string, options: ClaimOptions = {}) {
 	return db.transaction(async (tx): Promise<ClaimResult> => {
 		const [target] = await tx
 			.select({ chatId: run.chatId, userId: run.userId })
@@ -133,9 +145,30 @@ export function claimRun(db: Db, runId: string, options: { maxRunningPerUser?: n
 			.limit(1);
 		if (ahead) return wait("waiting_turn");
 
+		let spendable: number | null = null;
+		let creditHold: number | undefined;
+		if (options.creditHold) {
+			await lockCredits(tx, current.userId);
+			const [mine] = await tx.select({ charge: runCharge }).from(run).where(eq(run.id, runId));
+			const used = Number(mine?.charge ?? 0);
+			const left = (await availableCredits(tx, current.userId, runId)) - used;
+			if (left <= 0) {
+				await tx
+					.update(run)
+					.set({ status: "failed", stopReason: "cost-limit", error: OUT_OF_CREDITS, finishedAt: now, updatedAt: now })
+					.where(eq(run.id, runId));
+				await tx.update(chat).set({ updatedAt: now }).where(eq(chat.id, current.chatId));
+				await settleRuns(tx, { runIds: [runId] });
+				return { ok: false, reason: "no_credits" };
+			}
+			spendable = Math.min(left, options.creditHold(isOwnModelKey(current.model)));
+			creditHold = used + spendable;
+		}
+
 		const [started] = await tx
 			.update(run)
 			.set({
+				...(creditHold !== undefined && { creditHold }),
 				live: null,
 				status: "running",
 				startedAt: sql`coalesce(${run.startedAt}, ${now.toISOString()}::timestamptz)`,
@@ -147,7 +180,7 @@ export function claimRun(db: Db, runId: string, options: { maxRunningPerUser?: n
 			.returning({ attempt: run.attempts });
 
 		const { status: _status, ...claimed } = current;
-		return { ok: true, run: { ...claimed, attempt: started?.attempt ?? 1 } };
+		return { ok: true, run: { ...claimed, attempt: started?.attempt ?? 1, spendable } };
 	});
 }
 
@@ -307,6 +340,7 @@ export function finishRun(db: Db, runId: string, outcome: RunOutcome, attempt?: 
 		}
 
 		await tx.update(chat).set({ updatedAt: now }).where(eq(chat.id, current.chatId));
+		await settleRuns(tx, { runIds: [runId] });
 		return { ok: true, messageId };
 	});
 }
@@ -500,10 +534,10 @@ export async function getRunProgress(db: Db, runId: string) {
 }
 
 /** Added by every attempt, also a replaced one: its sandbox was paid for. */
-export async function addSandboxCost(db: Db, runId: string, cost: number) {
+export async function addSandboxCost(db: Db, runId: string, cost: number, ms = 0) {
 	await db
 		.update(run)
-		.set({ sandboxCost: sql`${run.sandboxCost} + ${cost}` })
+		.set({ sandboxCost: sql`${run.sandboxCost} + ${cost}`, sandboxMs: sql`${run.sandboxMs} + ${Math.max(0, Math.round(ms))}` })
 		.where(eq(run.id, runId));
 }
 
@@ -619,6 +653,7 @@ export async function sweepStaleRuns(
 					.update(run)
 					.set({ status: "cancelled", stopReason: "aborted", finishedAt: now, updatedAt: now })
 					.where(eq(run.id, candidate.id));
+				await settleRuns(tx, { runIds: [candidate.id] });
 				return { ...base, action: "cancelled" };
 			}
 			if (current.attempts >= options.maxAttempts) {
@@ -632,6 +667,7 @@ export async function sweepStaleRuns(
 						updatedAt: now,
 					})
 					.where(eq(run.id, candidate.id));
+				await settleRuns(tx, { runIds: [candidate.id] });
 				return { ...base, action: "failed" };
 			}
 			await tx

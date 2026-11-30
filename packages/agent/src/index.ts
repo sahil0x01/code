@@ -16,9 +16,9 @@ export { readSkills, type Skill, skillInstructions } from "./skills";
 export { withFallback } from "./fallback";
 export { readProjectRules } from "./rules";
 export {
-	createDeepSeekModel,
-	DEEPSEEK_MODEL_IDS,
-	type DeepSeekModelId,
+	createPlatformModel,
+	PLATFORM_MODEL_IDS,
+	type PlatformModelId,
 	REASONING_LEVELS,
 	type ReasoningLevel,
 	reasoningOptions,

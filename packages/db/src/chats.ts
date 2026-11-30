@@ -2,6 +2,8 @@ import { isOwnModelKey, parseOwnModelKey } from "@nullfuse/models/providers";
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "./index";
 import type { NewAttachment } from "./attachments";
+import { availableCredits, settleRuns } from "./credits";
+import { getModelSource } from "./preferences";
 import { chatState, chatUnread } from "./inbox";
 import { attachment, chat, message, project, run, type ReasoningLevel, userModel } from "./schema";
 
@@ -13,7 +15,10 @@ export const MAX_UNFINISHED_RUNS_PER_USER = 10;
 
 export type SendResult =
 	| { ok: true; chatId: string; messageId: string; runId: string }
-	| { ok: false; reason: "not_found" | "disconnected" | "merged" | "queue_full" | "model_removed" };
+	| {
+			ok: false;
+			reason: "not_found" | "disconnected" | "merged" | "queue_full" | "model_removed" | "wrong_source" | "no_credits";
+	  };
 
 function one<T>(rows: T[]): T {
 	const row = rows[0];
@@ -38,16 +43,28 @@ export async function countUnfinishedRuns(tx: Tx, userId: string) {
 	return row?.n ?? 0;
 }
 
-// A user's own model must still be theirs; the run keeps its name for later.
-export async function modelFor(tx: Tx, userId: string, model: string) {
-	if (!isOwnModelKey(model)) return { label: null };
-	const id = parseOwnModelKey(model);
-	if (!id) return null;
-	const [found] = await tx
-		.select({ label: userModel.label })
-		.from(userModel)
-		.where(and(eq(userModel.id, id), eq(userModel.userId, userId)));
-	return found ?? null;
+export type ModelCheck = { ok: true; label: string | null } | { ok: false; reason: "model_removed" | "wrong_source" };
+
+/**
+ * A user's own model must still be theirs, and the model must come from the source the user
+ * chose in settings: our models or their own keys, never both. The run keeps its name for later.
+ */
+export async function modelFor(tx: Tx, userId: string, model: string): Promise<ModelCheck> {
+	const own = isOwnModelKey(model);
+	let label: string | null = null;
+	if (own) {
+		const id = parseOwnModelKey(model);
+		const [found] = id
+			? await tx
+					.select({ label: userModel.label })
+					.from(userModel)
+					.where(and(eq(userModel.id, id), eq(userModel.userId, userId)))
+			: [];
+		if (!found) return { ok: false, reason: "model_removed" };
+		label = found.label;
+	}
+	if (own !== ((await getModelSource(tx, userId)) === "own")) return { ok: false, reason: "wrong_source" };
+	return { ok: true, label };
 }
 
 export async function enqueueMessage(
@@ -133,7 +150,8 @@ export function createChat(
 			return { ok: false, reason: "queue_full" };
 		}
 		const picked = await modelFor(tx, input.userId, input.model);
-		if (!picked) return { ok: false, reason: "model_removed" };
+		if (!picked.ok) return { ok: false, reason: picked.reason };
+		if ((await availableCredits(tx, input.userId)) <= 0) return { ok: false, reason: "no_credits" };
 
 		const created = one(
 			await tx
@@ -186,7 +204,8 @@ export function addMessage(
 			return { ok: false, reason: "queue_full" };
 		}
 		const picked = await modelFor(tx, input.userId, input.model);
-		if (!picked) return { ok: false, reason: "model_removed" };
+		if (!picked.ok) return { ok: false, reason: picked.reason };
+		if ((await availableCredits(tx, input.userId)) <= 0) return { ok: false, reason: "no_credits" };
 
 		const ids = await enqueueMessage(tx, { ...input, modelLabel: picked.label });
 		await tx
@@ -369,6 +388,7 @@ export async function cancelRun(db: Db, userId: string, runId: string) {
 			),
 		)
 		.returning({ chatId: run.chatId });
+	if (row) await settleRuns(db, { runIds: [runId] });
 	return row ?? null;
 }
 

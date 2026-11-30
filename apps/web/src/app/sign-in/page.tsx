@@ -14,7 +14,27 @@ async function RedirectIfSignedIn() {
 	return null;
 }
 
-export default function SignInPage() {
+const MESSAGES: Record<string, string> = {
+	not_invited:
+		"Prefill Code is invite-only for now, and this GitHub account is not on the list. Join the waitlist and we will let you know when you can sign in.",
+};
+
+async function SignInError({ searchParams }: { searchParams: PageProps<"/sign-in">["searchParams"] }) {
+	const { error } = await searchParams;
+	if (typeof error !== "string") return null;
+	return (
+		<p role="alert" className="text-sm text-red">
+			{MESSAGES[error] ?? "Sign-in did not work. Try again in a minute."}{" "}
+			{error === "not_invited" && (
+				<Link href="/#waitlist" className="underline hover:text-foreground">
+					Join the waitlist
+				</Link>
+			)}
+		</p>
+	);
+}
+
+export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
 	return (
 		<main className="flex min-h-dvh flex-col items-center justify-center gap-8 px-4">
 			<Suspense fallback={<PixelLoader label="Loading" />}>
@@ -28,6 +48,9 @@ export default function SignInPage() {
 					We use GitHub to sign you in. We read your name, email and avatar. We
 					do not get access to your repositories until you connect them later.
 				</p>
+				<Suspense fallback={null}>
+					<SignInError searchParams={searchParams} />
+				</Suspense>
 				<SignInButton />
 				<p className="text-xs text-muted">
 					Read our{" "}

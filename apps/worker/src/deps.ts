@@ -1,6 +1,6 @@
-import { createDeepSeekModel, withFallback } from "@nullfuse/agent";
-import { createDb } from "@nullfuse/db";
-import { deepseekInputs } from "@nullfuse/models/media";
+import { createPlatformModel, withFallback } from "@nullfuse/agent";
+import { createDb, MODEL_MARKUP, RUNTIME_HOLD } from "@nullfuse/db";
+import { TEXT_ONLY } from "@nullfuse/models/media";
 import type { RunnerDeps } from "@nullfuse/runner";
 import {
 	Agent37Driver,
@@ -16,7 +16,7 @@ import { decryptEnvValue, parseEncryptionKey } from "@nullfuse/secrets";
 import { createR2Store, r2ConfigFrom } from "@nullfuse/storage";
 import { loadEnv } from "./env";
 import { createPullRequestOpener, createRecordingLinker, createTokenMinter } from "./github";
-import { deepseekModelId, ownModels } from "./models";
+import { ownModels, platformModelId } from "./models";
 import { allowedDomains } from "./network";
 
 // Daytona's list prices, read 2026-11-27: $0.0504 per vCPU hour and $0.0162 per GiB hour,
@@ -39,7 +39,7 @@ export function getDeps(): Promise<RunnerDeps> {
 			appId: env.GITHUB_APP_ID,
 			privateKeyBase64: env.GITHUB_APP_PRIVATE_KEY_BASE64,
 		});
-		// Docker runs only where a Docker daemon is (a laptop or your own server); Trigger's cloud needs Daytona.
+		// Docker runs only where a Docker daemon is; in production use Agent37.
 		let sandbox: Pick<RunnerDeps, "driver" | "image">;
 		let recordingImage: () => Promise<string> = ensureRecordingImage;
 		let sandboxHourlyCost: RunnerDeps["sandboxHourlyCost"];
@@ -74,23 +74,21 @@ export function getDeps(): Promise<RunnerDeps> {
 			ownModel: ownModels(db, key, env.ALLOW_PRIVATE_MODEL_URLS),
 			...sandbox,
 			allowedDomains: allowedDomains(env),
-			// A run may fall back to the other model, so it gets only what both can read.
-			inputs: (modelKey) => {
-				const fallback = env.FALLBACK_MODEL && env.FALLBACK_MODEL !== modelKey ? env.FALLBACK_MODEL : modelKey;
-				const first = deepseekInputs(modelKey);
-				return deepseekInputs(fallback).image ? first : deepseekInputs(fallback);
-			},
+			// Venice serves both of our models without image input.
+			inputs: () => TEXT_ONLY,
 			createModel: (modelKey) => {
-				const apiKey = env.DEEPSEEK_API_KEY;
-				const primary = createDeepSeekModel(deepseekModelId(modelKey), { apiKey });
+				const apiKey = env.VENICE_API_KEY;
+				const primary = createPlatformModel(platformModelId(modelKey), { apiKey });
 				if (!env.FALLBACK_MODEL || env.FALLBACK_MODEL === modelKey) return primary;
-				return withFallback(primary, [createDeepSeekModel(deepseekModelId(env.FALLBACK_MODEL), { apiKey })]);
+				return withFallback(primary, [createPlatformModel(platformModelId(env.FALLBACK_MODEL), { apiKey })]);
 			},
 			githubToken: mint,
 			openPullRequest: createPullRequestOpener(mint),
 			decryptEnvValue: (projectId, name, stored) => decryptEnvValue(key, projectId, name, stored),
 			author: { name: env.RUN_AUTHOR_NAME, email: env.RUN_AUTHOR_EMAIL },
 			maxRunningPerUser: env.MAX_RUNNING_PER_USER,
+			creditHold: (ownModel) =>
+				ownModel ? RUNTIME_HOLD : Math.ceil(env.RUN_MAX_COST_USD * 1_000_000 * MODEL_MARKUP) + RUNTIME_HOLD,
 			maxDiskMb: env.RUN_MAX_DISK_MB,
 			sandboxHourlyCost,
 			limits: {

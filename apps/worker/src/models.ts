@@ -1,4 +1,4 @@
-import { DEEPSEEK_MODEL_IDS, type DeepSeekModelId } from "@nullfuse/agent";
+import { PLATFORM_MODEL_IDS, type PlatformModelId } from "@nullfuse/agent";
 import { type Db, getUserModelSecret } from "@nullfuse/db";
 import {
 	callSettings,
@@ -13,9 +13,9 @@ import {
 import type { RunnerDeps } from "@nullfuse/runner";
 import { decryptModelKey } from "@nullfuse/secrets";
 
-// The names the chat offers (apps/web/src/lib/chat.ts) are DeepSeek's own model ids.
-export function deepseekModelId(modelKey: string): DeepSeekModelId {
-	const id = DEEPSEEK_MODEL_IDS.find((known) => known === modelKey);
+// The names the chat offers (apps/web/src/lib/chat.ts).
+export function platformModelId(modelKey: string): PlatformModelId {
+	const id = PLATFORM_MODEL_IDS.find((known) => known === modelKey);
 	if (!id) throw new Error(`Unknown model: ${modelKey}`);
 	return id;
 }

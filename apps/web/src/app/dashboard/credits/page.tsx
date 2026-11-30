@@ -1,21 +1,70 @@
-import { EmptyState } from "@/components/dashboard/empty-state";
+import { availableCredits, creditBalance, listCreditEntries } from "@nullfuse/db";
+import Link from "next/link";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { formatCredits } from "@/lib/format";
+import { db } from "@/server/db";
 import { requireSession } from "@/server/session";
+import { SettingsSection } from "../settings/section";
 
 export const metadata = { title: "Credits" };
 
+const KIND = { free: "Welcome credits", grant: "Credits added", run: "Run" } as const;
+
 export default async function CreditsPage() {
-	await requireSession();
+	const { user } = await requireSession();
+	const [balance, available, entries] = await Promise.all([
+		creditBalance(db, user.id),
+		availableCredits(db, user.id),
+		listCreditEntries(db, user.id),
+	]);
+	const held = balance - available;
+
 	return (
-		<div className="flex flex-col gap-6">
-			<PageHeader
-				title="Credits"
-				description="What your runs cost."
-			/>
-			<EmptyState
-				title="You have not used any credits"
-				description="New accounts start with free credits. Each run spends credits based on the model and how long it works. Nothing is charged without your say-so."
-			/>
+		<div className="flex max-w-xl flex-col gap-4">
+			<PageHeader title="Credits" description="What your runs cost. One credit is one cent." />
+
+			<section className="pixel-inset flex flex-col gap-2 bg-surface p-5">
+				<p className="font-mono text-xs uppercase text-subtle">Balance</p>
+				<p className="text-3xl font-semibold">{formatCredits(balance)}</p>
+				{held > 0 && (
+					<p className="text-sm text-muted">{formatCredits(held)} are set aside for runs that are working now.</p>
+				)}
+				{available <= 0 && (
+					<p role="alert" className="text-sm text-red">
+						You are out of credits, so new runs will not start. Paying is not open yet; ask us for more.
+					</p>
+				)}
+			</section>
+
+			<SettingsSection
+				title="How runs are charged"
+				description="Our models cost what Venice charges us plus 20%. Every run, also on your own model, pays $0.30 an hour for its machine, by the minute. A run stops when your credits run out."
+			>
+				{entries.length === 0 ? (
+					<p className="text-sm text-muted">Nothing yet.</p>
+				) : (
+					<ul className="flex flex-col divide-y divide-border">
+						{entries.map((entry) => (
+							<li key={entry.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+								<span className="flex min-w-0 flex-col">
+									{entry.kind === "run" && entry.chatId ? (
+										<Link href={`/dashboard/chats/${entry.chatId}`} className="truncate underline hover:text-foreground">
+											{KIND.run}
+										</Link>
+									) : (
+										<span className="truncate">{entry.note ?? KIND[entry.kind]}</span>
+									)}
+									<span className="font-mono text-xs text-subtle">{entry.createdAt.toISOString().slice(0, 16).replace("T", " ")}</span>
+								</span>
+								<span className={`shrink-0 font-mono ${entry.amount < 0 ? "" : "text-green"}`}>
+									{entry.amount > 0 ? "+" : ""}
+									{formatCredits(entry.amount)}
+								</span>
+							</li>
+						))}
+					</ul>
+				)}
+			</SettingsSection>
 		</div>
 	);
 }

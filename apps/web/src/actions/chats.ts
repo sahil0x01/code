@@ -6,8 +6,10 @@ import {
 	createChat,
 	deleteChat,
 	getChatForUser,
+	getModelSource,
 	getProjectForUser,
 	listRuns,
+	listUserModels,
 	markChatSeen,
 	renameChat,
 	requestStop,
@@ -21,6 +23,7 @@ import {
 	DEFAULT_REASONING,
 	isModelId,
 	isReasoningId,
+	startingModel,
 	MAX_MESSAGE_LENGTH,
 	MAX_TITLE_LENGTH,
 	type ReasoningId,
@@ -91,6 +94,8 @@ const failures = {
 	queue_full:
 		"You have too many unfinished runs. Wait for some to finish, then send again.",
 	model_removed: "That model was removed. Pick another one, then send again.",
+	wrong_source: "That model is not from the option chosen in Settings (credits or your own keys). Pick another one.",
+	no_credits: "You are out of credits, so this message was not sent. See Credits for your balance.",
 } as const;
 
 function failure(
@@ -303,11 +308,12 @@ export async function approvePlan(formData: FormData) {
 	if (!chatId.success) return;
 
 	const latest = (await listRuns(db, user.id, chatId.data)).at(-1);
-	if (!latest?.planOnly || latest.status !== "succeeded" || !isModelId(latest.model)) return;
+	if (!latest?.planOnly || latest.status !== "succeeded") return;
+	const [source, own] = await Promise.all([getModelSource(db, user.id), listUserModels(db, user.id)]);
 	const sent = await addMessage(db, {
 		userId: user.id,
 		chatId: chatId.data,
-		model: latest.model,
+		model: startingModel(source, own.map((model) => model.id), latest.model),
 		reasoning: latest.reasoning,
 		verify: latest.verify,
 		content: "The plan is approved. Carry it out.",

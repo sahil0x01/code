@@ -1,4 +1,5 @@
-import { listProjects, listUserModels } from "@nullfuse/db";
+import { getModelSource, listProjects, listUserModels } from "@nullfuse/db";
+import { startingModel } from "@/lib/chat";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { db } from "@/server/db";
@@ -39,13 +40,18 @@ export default async function NewChatPage({
 	}
 
 	const initial = projects.find((project) => project.id === requested);
-	const ownModels = await listUserModels(db, session.user.id);
+	const [ownModels, source] = await Promise.all([
+		listUserModels(db, session.user.id),
+		getModelSource(db, session.user.id),
+	]);
 
 	return (
 		<div className="flex flex-col gap-6">
 			{header}
 			<Composer
 				ownModels={ownModels.map(({ id, label }) => ({ id, label }))}
+				source={source}
+				initialModel={startingModel(source, ownModels.map((model) => model.id))}
 				projects={projects.map((project) => ({
 					id: project.id,
 					fullName: project.fullName,

@@ -14,6 +14,7 @@ export function SignInButton() {
 		const { error } = await authClient.signIn.social({
 			provider: "github",
 			callbackURL: "/dashboard",
+			errorCallbackURL: "/sign-in",
 		});
 		if (error) {
 			setError("Could not start sign-in. Try again in a minute.");
