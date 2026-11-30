@@ -1,4 +1,4 @@
-import { MAX_MESSAGE_LENGTH } from "../limits";
+import { MAX_MESSAGE_LENGTH } from "./limits";
 import type { Check, CheckState, PullStatus } from "./pr";
 
 type Repo = { owner: string; repo: string };

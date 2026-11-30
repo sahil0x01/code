@@ -14,7 +14,7 @@ import {
 } from "@nullfuse/db";
 import { connect, Fixtures } from "@nullfuse/db/testing";
 import { afterAll, describe, expect, it } from "vitest";
-import { type MergeDeps, runMerges, stepMerge } from "./pulls";
+import { type MergeDeps, runMerges, stepMerge } from "./index";
 
 const db = connect();
 const fixtures = new Fixtures(db);

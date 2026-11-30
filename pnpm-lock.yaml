@@ -184,15 +184,15 @@ importers:
       '@nullfuse/agent':
         specifier: workspace:*
         version: link:../../packages/agent
-      '@nullfuse/connectors':
-        specifier: workspace:*
-        version: link:../../packages/connectors
       '@nullfuse/db':
         specifier: workspace:*
         version: link:../../packages/db
       '@nullfuse/models':
         specifier: workspace:*
         version: link:../../packages/models
+      '@nullfuse/pulls':
+        specifier: workspace:*
+        version: link:../../packages/pulls
       '@nullfuse/secrets':
         specifier: workspace:*
         version: link:../../packages/secrets
@@ -272,15 +272,15 @@ importers:
       '@nullfuse/agent':
         specifier: workspace:*
         version: link:../../packages/agent
-      '@nullfuse/connectors':
-        specifier: workspace:*
-        version: link:../../packages/connectors
       '@nullfuse/db':
         specifier: workspace:*
         version: link:../../packages/db
       '@nullfuse/models':
         specifier: workspace:*
         version: link:../../packages/models
+      '@nullfuse/pulls':
+        specifier: workspace:*
+        version: link:../../packages/pulls
       '@nullfuse/runner':
         specifier: workspace:*
         version: link:../../packages/runner
@@ -350,25 +350,6 @@ importers:
         specifier: ^5.1.1
         version: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
-  packages/connectors:
-    dependencies:
-      '@nullfuse/db':
-        specifier: workspace:*
-        version: link:../db
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@types/node':
-        specifier: ^24.19.2
-        version: 24.19.2
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-      vitest:
-        specifier: ^5.1.1
-        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-
   packages/db:
     dependencies:
       '@nullfuse/models':
@@ -423,6 +404,22 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.1
+        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/pulls:
+    dependencies:
+      '@nullfuse/db':
+        specifier: workspace:*
+        version: link:../db
     devDependencies:
       '@types/node':
         specifier: ^24.19.2

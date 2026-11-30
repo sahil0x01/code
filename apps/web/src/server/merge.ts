@@ -1,5 +1,5 @@
 import "server-only";
-import { loadPull, stepMerge } from "@nullfuse/connectors/pulls";
+import { loadPull, stepMerge } from "@nullfuse/pulls";
 import { getChatForUser, requestMerge } from "@nullfuse/db";
 import { getInstallationOctokit } from "@/lib/github-app";
 import { db } from "@/server/db";

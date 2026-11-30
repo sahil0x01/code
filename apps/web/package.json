@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@nullfuse/agent": "workspace:*",
-    "@nullfuse/connectors": "workspace:*",
+    "@nullfuse/pulls": "workspace:*",
     "@nullfuse/db": "workspace:*",
     "@nullfuse/models": "workspace:*",
     "@nullfuse/secrets": "workspace:*",

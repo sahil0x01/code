@@ -1,4 +1,4 @@
-import { runMerges } from "@nullfuse/connectors/pulls";
+import { runMerges } from "@nullfuse/pulls";
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { App } from "octokit";
 import { getDeps } from "../deps";
