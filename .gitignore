@@ -12,3 +12,7 @@ docs/INTERVIEW.md
 docs/ARCHITECTURE.md
 .vercel
 .trigger/
+
+# Private interview notes
+internal_doc.md
+internal_doc_assets/
