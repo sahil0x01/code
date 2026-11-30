@@ -30,6 +30,7 @@ import {
 	type ClaimResult,
 	addRunUsage,
 	addSandboxCost,
+	availableCredits,
 	chargeWeb,
 	claimRun,
 	clearRunWaiting,
@@ -99,8 +100,8 @@ export type RunnerDeps = {
 	/** The run fails when the workspace is bigger than this. */
 	maxDiskMb?: number;
 	maxRunningPerUser?: number;
-	/** The most credits one run may set aside. Without it, runs spend no credits. */
-	creditHold?: (ownModel: boolean) => number;
+	/** Runs spend the user's credits, and stop once none are left. */
+	credits?: boolean;
 	/** What an hour of sandbox costs, in millionths of a dollar. Left out when it is free. */
 	sandboxHourlyCost?: { plain: number; browser: number };
 	/** Web search and page reading, for projects that allow it. Left out when not set up. */
@@ -342,15 +343,16 @@ function pullRequestBody(
 	return parts.join("\n\n");
 }
 
-const overBudget = (maxCost: number, creditLimited = false): RunOutcome => ({
+const OUT_OF_CREDITS_DURING_RUN =
+	"Stopped: you are out of credits. Ask for more credits, then send a message to carry on.";
+
+const overBudget = (maxCost: number): RunOutcome => ({
 	status: "failed",
 	stopReason: "cost-limit",
-	error: creditLimited
-		? "Stopped: used the rest of your credits. Ask for more credits, then send a message to carry on."
-		: `Stopped: reached the spending cap of $${(maxCost / 1_000_000).toFixed(2)} for one run.`,
+	error: `Stopped: reached the spending cap of $${(maxCost / 1_000_000).toFixed(2)} for one run.`,
 });
 
-function outcomeFor(agent: AgentRun, maxCost: number, creditLimited = false): RunOutcome {
+function outcomeFor(agent: AgentRun, maxCost: number): RunOutcome {
 	const base = { stopReason: agent.stoppedBy, text: agent.text };
 	switch (agent.stoppedBy) {
 		case "completed":
@@ -362,7 +364,7 @@ function outcomeFor(agent: AgentRun, maxCost: number, creditLimited = false): Ru
 		case "token-budget":
 			return { ...base, status: "failed", error: "Stopped: reached the token budget." };
 		case "cost-limit":
-			return { ...base, ...overBudget(maxCost, creditLimited) };
+			return { ...base, ...overBudget(maxCost) };
 		case "timeout":
 			return { ...base, status: "failed", error: "Stopped: ran out of time." };
 	}
@@ -374,8 +376,9 @@ async function perform(
 	attempt: number,
 	signal: AbortSignal | undefined,
 	track: (sandbox: Sandbox, hourlyCost: number) => void,
+	/** Saves the machine time used since it was last saved. */
+	bill: () => Promise<void>,
 	fence: { superseded: boolean },
-	spendable: number | null,
 ): Promise<RunOutcome> {
 	const context = await loadRunContext(deps.db, runId);
 	if (!context) return failed("The chat no longer exists.");
@@ -429,10 +432,8 @@ async function perform(
 
 	const before = await getRunProgress(deps.db, runId);
 	const configured = { ...DEFAULT_LIMITS, ...deps.limits, ...(own?.maxTokens && { maxTokens: own.maxTokens }) };
-	// Our models may spend only what the user's credits allow; their own model pays only for runtime.
-	const creditCap = spendable === null || own ? undefined : before.cost + Math.floor(spendable / MODEL_MARKUP);
-	const limits = { ...configured, maxCost: Math.min(configured.maxCost, creditCap ?? Infinity) };
-	const creditLimited = creditCap !== undefined && creditCap < configured.maxCost;
+	// On our models credits are the only limit on spending. The cap is for a user's own provider bill.
+	const limits = deps.credits && !own ? { ...configured, maxCost: Number.POSITIVE_INFINITY } : configured;
 	if (before.steps >= limits.maxSteps) {
 		return { status: "failed", stopReason: "step-limit", error: "Stopped: reached the step limit." };
 	}
@@ -440,7 +441,7 @@ async function perform(
 		return { status: "failed", stopReason: "token-budget", error: "Stopped: reached the token budget." };
 	}
 
-	if (before.cost >= limits.maxCost) return clean(overBudget(limits.maxCost, creditLimited));
+	if (before.cost >= limits.maxCost) return clean(overBudget(limits.maxCost));
 
 	// A run that can change things may need proof, which is recorded in a browser.
 	let image = deps.image;
@@ -480,6 +481,15 @@ async function perform(
 	// A Stop is a flag in the database, so it works whatever runs the job.
 	const stop = new AbortController();
 	let diskExceeded = false;
+	let outOfCredits = false;
+	/** Every run of the user draws on one balance, so each looks at what they have all used. */
+	const checkCredits = async () => {
+		if (!deps.credits || outOfCredits) return;
+		await bill();
+		if ((await availableCredits(deps.db, context.run.userId)) > 0) return;
+		outOfCredits = true;
+		stop.abort();
+	};
 	const maxDiskMb = deps.maxDiskMb ?? DEFAULT_MAX_DISK_MB;
 	// Keeps the run alive and listens for Stop while there is long work. Returns how to end it.
 	const watch = () => {
@@ -504,6 +514,8 @@ async function perform(
 				if (!(await touchRun(deps.db, runId, attempt))) {
 					fence.superseded = true;
 					stop.abort();
+				} else {
+					await checkCredits();
 				}
 			} catch {
 				// Retried on the next beat; a database outage is the sweeper's problem.
@@ -625,7 +637,7 @@ async function perform(
 							userId: context.run.userId,
 							attempt,
 							cost,
-							limited: deps.creditHold !== undefined,
+							limited: deps.credits === true,
 						});
 						if (paid) webSpent += cost;
 						return paid;
@@ -769,6 +781,7 @@ async function perform(
 				contextTokens: own ? own.contextTokens : OUR_CONTEXT_TOKENS,
 				onSpend: async (step) => {
 					await addRunUsage(deps.db, runId, toStepRecord(step, stepCost(step)), attempt);
+					await checkCredits();
 				},
 				tools: app && { check_app: checkAppTool(sandbox, { ...app, env }, { images: inputs.toolImage }) },
 				limits: {
@@ -789,6 +802,7 @@ async function perform(
 						{ ...record, stepIndex: record.stepIndex + before.steps },
 						attempt,
 					);
+					await checkCredits();
 					await syncFiles();
 					await checkDisk();
 					await checkpoint();
@@ -812,9 +826,19 @@ async function perform(
 	// Our own stops keep their wording; only what the model call threw is the provider's.
 	const explain = (error: unknown) => (own && !diskExceeded ? own.explain(error) : describe(error));
 
+	// Running out stops the work the same way Stop does, so it is told apart here.
+	const cutShort = outOfCredits && (agentError !== undefined || agent?.stoppedBy === "aborted");
+	const ranOut: RunOutcome = {
+		status: "failed",
+		stopReason: "cost-limit",
+		error: OUT_OF_CREDITS_DURING_RUN,
+		text: agent?.text,
+	};
+
 	if (readOnly) {
+		if (cutShort) return clean(ranOut);
 		if (agentError !== undefined || !agent) return clean(failed(explain(agentError)));
-		return clean(outcomeFor(agent, limits.maxCost, creditLimited));
+		return clean(outcomeFor(agent, limits.maxCost));
 	}
 
 	if (diskExceeded) {
@@ -861,10 +885,10 @@ async function perform(
 	// Recorded last, so nothing the running app or the proof commands write is committed.
 	await prove(saveError === undefined ? pullNumber : null);
 
-	if (agentError !== undefined || !agent) {
+	if (!cutShort && (agentError !== undefined || !agent)) {
 		return clean(failed([explain(agentError), saveError].filter(Boolean).join(" ")));
 	}
-	const outcome = outcomeFor(agent, limits.maxCost, creditLimited);
+	const outcome = cutShort || !agent ? ranOut : outcomeFor(agent, limits.maxCost);
 	if (saveError === undefined) return clean(outcome);
 	return clean({
 		...outcome,
@@ -881,15 +905,29 @@ export async function executeRun(
 ): Promise<ExecuteResult> {
 	const claim = await claimRun(deps.db, runId, {
 		maxRunningPerUser: deps.maxRunningPerUser,
-		creditHold: deps.creditHold,
+		credits: deps.credits,
 	});
 	if (!claim.ok) return { claimed: false, reason: claim.reason };
-	const { attempt, spendable } = claim.run;
+	const { attempt } = claim.run;
 
 	let sandbox: Sandbox | undefined;
 	let billing: { since: number; hourly: number } | undefined;
 	let outcome: RunOutcome;
 	const fence = { superseded: false };
+	// Saved as the run goes, so the balance counts the machine time of working runs too.
+	const bill = async () => {
+		if (!billing) return;
+		const now = Date.now();
+		const ms = now - billing.since;
+		billing.since = now;
+		const cost = Math.round((ms / 3_600_000) * billing.hourly);
+		try {
+			await addSandboxCost(deps.db, runId, cost, ms);
+		} catch (error) {
+			billing.since -= ms;
+			console.warn("could not save the sandbox cost", describe(error));
+		}
+	};
 	try {
 		outcome = await perform(
 			deps,
@@ -900,8 +938,8 @@ export async function executeRun(
 				sandbox = created;
 				billing = { since: Date.now(), hourly };
 			},
+			bill,
 			fence,
-			spendable,
 		);
 	} catch (error) {
 		// No room for a sandbox yet: the run waits in the queue instead of failing.
@@ -911,13 +949,7 @@ export async function executeRun(
 		outcome = failed(describe(error));
 	} finally {
 		await sandbox?.destroy();
-		if (billing) {
-			const ms = Date.now() - billing.since;
-			const cost = Math.round((ms / 3_600_000) * billing.hourly);
-			await addSandboxCost(deps.db, runId, cost, ms).catch((error) =>
-				console.warn("could not save the sandbox cost", describe(error)),
-			);
-		}
+		await bill();
 	}
 
 	await finishRun(deps.db, runId, outcome, attempt);

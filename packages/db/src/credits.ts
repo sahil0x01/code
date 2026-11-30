@@ -10,8 +10,6 @@ export const MICROS_PER_CREDIT = 10_000;
 export const MODEL_MARKUP = 1.2;
 // $0.30 an hour for the sandbox and the worker together, billed by the minute.
 export const RUNTIME_PER_MINUTE = 5_000;
-// Runtime set aside when a run starts: 30 minutes. A longer run may go a little below zero.
-export const RUNTIME_HOLD = 30 * RUNTIME_PER_MINUTE;
 
 export const toCredits = (micros: number) => micros / MICROS_PER_CREDIT;
 export const fromCredits = (credits: number) => Math.round(credits * MICROS_PER_CREDIT);
@@ -37,10 +35,10 @@ export async function creditBalance(db: Conn, userId: string) {
 	return row?.total ?? 0;
 }
 
-/** Charges not yet written down: finished runs waiting to be settled, and the holds of running ones. */
+/** Charges not yet written down: what working runs have used so far, and finished runs waiting to be settled. */
 export async function pendingCharges(db: Conn, userId: string, exceptRunId?: string) {
 	const [row] = await db
-		.select({ total: sql<number>`coalesce(sum(greatest(${runCharge}, ${run.creditHold})), 0)::float8` })
+		.select({ total: sql<number>`coalesce(sum(${runCharge}), 0)::float8` })
 		.from(run)
 		.where(and(unsettled(userId), exceptRunId ? sql`${run.id} <> ${exceptRunId}` : undefined));
 	return row?.total ?? 0;
@@ -66,7 +64,7 @@ export async function settleRuns(db: Conn, where: { runIds: string[] } | "all") 
 	return rows.rowCount ?? 0;
 }
 
-/** Locks the user's credits, so two holds cannot both spend the same balance. */
+/** Locks the user's credits, so two charges cannot both spend the same balance. */
 export async function lockCredits(tx: Tx, userId: string) {
 	await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`credits:${userId}`}))`);
 }
@@ -118,9 +116,32 @@ export async function addCredits(
 	await db.insert(creditEntry).values(input);
 }
 
-/** Free credits go to a GitHub account once, even if it deletes its account and signs up again. */
-export function grantFreeCredits(db: Db, input: { userId: string; githubId: number; amount: number }) {
+export async function hasClaimedFreeCredits(db: Conn, githubId: number) {
+	const [row] = await db
+		.select({ githubId: freeCreditClaim.githubId })
+		.from(freeCreditClaim)
+		.where(eq(freeCreditClaim.githubId, githubId));
+	return Boolean(row);
+}
+
+/**
+ * Free credits go to a GitHub account once, even if it deletes its account and signs up again.
+ * With `monthlyLimit`, none are given once that many accounts got them this month (UTC).
+ */
+export function grantFreeCredits(
+	db: Db,
+	input: { userId: string; githubId: number; amount: number; monthlyLimit?: number },
+) {
 	return db.transaction(async (tx) => {
+		if (input.monthlyLimit !== undefined) {
+			// One grant at a time, so sign-ups arriving together cannot pass the limit.
+			await tx.execute(sql`select pg_advisory_xact_lock(hashtext('free-credits'))`);
+			const [row] = await tx
+				.select({ total: sql<number>`count(*)::int` })
+				.from(freeCreditClaim)
+				.where(sql`${freeCreditClaim.createdAt} >= date_trunc('month', now(), 'UTC')`);
+			if ((row?.total ?? 0) >= input.monthlyLimit) return false;
+		}
 		const claimed = await tx
 			.insert(freeCreditClaim)
 			.values({ githubId: input.githubId })

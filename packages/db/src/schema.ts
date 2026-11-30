@@ -446,8 +446,6 @@ export const run = pgTable(
 		webCost: integer("web_cost").notNull().default(0),
 		// How long sandboxes ran for this run, which is what runtime credits are charged on.
 		sandboxMs: bigint("sandbox_ms", { mode: "number" }).notNull().default(0),
-		// Credits set aside when the run started, in millionths of a dollar.
-		creditHold: bigint("credit_hold", { mode: "number" }).notNull().default(0),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

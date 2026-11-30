@@ -2,17 +2,17 @@ const faqs = [
 	{
 		question: "What happens to my code?",
 		answer:
-			"Each run happens in an isolated sandbox that is deleted when the run ends. If a run is interrupted, we may keep a temporary snapshot of the sandbox for up to 24 hours so it can resume, then delete it. We do not keep other copies of your repository, your code stays in GitHub. We keep run logs for 30 days on the free plan and 90 days once you have bought credits.",
+			"Each run happens in an isolated sandbox that is deleted when the run ends. If a run is interrupted, it resumes from the last commit saved to its branch. We do not keep a copy of your repository, your code stays in GitHub. Run logs, which can include parts of your code, are kept until you delete the chat or your account.",
 	},
 	{
 		question: "Which models does it use?",
 		answer:
-			"Open-weight models only. We never use closed models. Our privacy policy names the provider that runs them.",
+			"Our own models are DeepSeek V4 Flash and Pro, which are open-weight, served by Venice. You can also add your own API key and use another provider's models.",
 	},
 	{
 		question: "What does a run cost?",
 		answer:
-			"It depends on the task. You see an estimate before you start and the cost so far while it runs. The free credits cover a run or two.",
+			"It depends on the task and the model. A small task costs a few credits on our fast model, and much more on the larger one. You see the cost so far while it runs.",
 	},
 	{
 		question: "What can it access on GitHub?",
@@ -27,7 +27,7 @@ const faqs = [
 	{
 		question: "Can I run it myself?",
 		answer:
-			"Yes. It is open source under the AGPL-3.0 license. A setup guide is coming before launch.",
+			"Yes. It is open source under the AGPL-3.0 license, and the repository has a guide to running it on your own server.",
 	},
 ];
 

@@ -112,7 +112,6 @@ describe("claimRun", () => {
 				messageId: created.messageId,
 				model: "deepseek-v4-pro",
 				attempt: 1,
-				spendable: null,
 			},
 		});
 

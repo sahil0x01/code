@@ -852,12 +852,38 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 			doGenerate: async () => toolCalls({ name: "bash", input: { command: "true" } }),
 		});
 
-		await executeRun(deps(model, { creditHold: () => 10_000_000 }), runId);
+		await executeRun(deps(model, { credits: true }), runId);
 
 		const [row] = await listRuns(db, userId, chatId);
 		expect(row).toMatchObject({ status: "failed", stopReason: "cost-limit" });
-		expect(row?.error).toMatch(/rest of your credits/);
+		expect(row?.error).toMatch(/out of credits/);
 		expect(await creditBalance(db, userId)).toBeLessThan(0);
+	});
+
+	it("has no spending cap on our models beyond the user's credits", async () => {
+		const { userId, chatId, runId } = await setup();
+		const model = new MockLanguageModelV4({
+			doGenerate: [toolCalls({ name: "bash", input: { command: "true" } }), answer("Done.")],
+		});
+
+		await executeRun(deps(model, { credits: true, limits: { maxCost: 1 } }), runId);
+
+		const [row] = await listRuns(db, userId, chatId);
+		expect(row).toMatchObject({ status: "succeeded" });
+	});
+
+	it("stops a long command once machine time uses up the credits", async () => {
+		const { userId, chatId, runId } = await setup();
+		await db.insert(creditEntry).values({ userId, amount: 100 - (await creditBalance(db, userId)), kind: "grant" });
+		const model = new MockLanguageModelV4({
+			doGenerate: [toolCalls({ name: "bash", input: { command: "sleep 20" } }), answer("Done.")],
+		});
+
+		await executeRun(deps(model, { credits: true, heartbeatMs: 100 }), runId);
+
+		const [row] = await listRuns(db, userId, chatId);
+		expect(row).toMatchObject({ status: "failed", stopReason: "cost-limit" });
+		expect(row?.error).toMatch(/out of credits/);
 	});
 
 	it("saves what the model and the sandbox cost", async () => {

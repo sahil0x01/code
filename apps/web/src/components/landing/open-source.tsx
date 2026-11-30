@@ -4,7 +4,7 @@ const facts = [
 	{ label: "License", value: "AGPL-3.0" },
 	{ label: "Runs on", value: "Docker" },
 	{ label: "Needs", value: "Postgres and Docker" },
-	{ label: "Models", value: "Your own model provider" },
+	{ label: "Models", value: "Venice, or your own keys" },
 ];
 
 export function OpenSource() {
@@ -27,9 +27,12 @@ export function OpenSource() {
 						>
 							View the source
 						</a>
-						<p className="font-mono text-xs text-subtle">
-							Setup guide: coming before launch
-						</p>
+						<a
+							href={`${site.repoUrl}/blob/main/docs/deploy-vps.md`}
+							className="text-sm text-muted underline hover:text-foreground"
+						>
+							Setup guide
+						</a>
 					</div>
 				</div>
 

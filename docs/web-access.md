@@ -24,7 +24,7 @@ Each project can turn web access off under Setup commands. It is on by default.
 | Page read | $1 per 1,000 | 0.12 |
 
 Users pay for both, also on their own model. There is no limit on the number of calls: a run is limited
-by the user's credits and by the spending cap for one run (`RUN_MAX_COST_USD`). The price is taken
+by the user's credits (on a user's own model, also by `RUN_MAX_COST_USD`). The price is taken
 before a call and given back if the call fails. Parallel does not say whether it bills failed calls; the one
 missing page tried reported none.
 

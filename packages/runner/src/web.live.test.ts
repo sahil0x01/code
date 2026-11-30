@@ -47,7 +47,7 @@ describe.skipIf(!enabled)("a run that uses the web, for real", () => {
 					decryptEnvValue: () => "",
 					author: { name: "Live Test", email: "live@example.test" },
 					repoUrl: () => remote.url,
-					creditHold: () => 5_000_000,
+					credits: true,
 					limits: { maxSteps: 20, timeoutMs: 240_000, maxCost: 500_000 },
 				},
 				created.runId,

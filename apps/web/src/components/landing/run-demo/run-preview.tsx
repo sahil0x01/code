@@ -67,9 +67,8 @@ export function RunPreview() {
 			<p className="sr-only">
 				An example of the app. You connect GitHub, create a task in plain
 				language, and start a run. The agent reads the code, fixes the bug, runs
-				the tests, checks the fix in a browser while recording a short video, and
-				opens a pull request with the video attached. You see a notification when
-				it is done.
+				the tests, and opens a pull request. You see a notification when it is
+				done.
 			</p>
 
 			<div aria-hidden="true">
@@ -81,9 +80,7 @@ export function RunPreview() {
 					{scene.screen === "connect" && <ConnectScreen scene={scene} />}
 					{scene.screen === "projects" && <ProjectsScreen scene={scene} />}
 					{scene.screen === "task" && <TaskScreen scene={scene} />}
-					{scene.screen === "run" && (
-						<RunScreen scene={scene} playing={playing} />
-					)}
+					{scene.screen === "run" && <RunScreen scene={scene} />}
 				</AppWindow>
 			</div>
 		</div>
