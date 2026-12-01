@@ -6,6 +6,7 @@ import { buttonClass } from "@/components/ui/styles";
 import { installUrl } from "@/lib/github-app";
 import { relativeTime } from "@/lib/time";
 import { db } from "@/server/db";
+import { linkOwnInstallation } from "@/server/installations";
 import { requireSession } from "@/server/session";
 
 export const metadata = { title: "Projects" };
@@ -15,10 +16,19 @@ export default async function ProjectsPage({
 }: PageProps<"/dashboard/projects">) {
 	const session = await requireSession();
 	const { setup_action } = await searchParams;
-	const [installations, projects] = await Promise.all([
-		listInstallations(db, session.user.id),
-		listProjectSummaries(db, session.user.id),
+	const userId = session.user.id;
+	const [listed, projects] = await Promise.all([
+		listInstallations(db, userId),
+		listProjectSummaries(db, userId),
 	]);
+	let installations = listed;
+	if (installations.length === 0) {
+		const linked = await linkOwnInstallation(userId).catch((error) => {
+			console.error("linking the user's own installation failed", error);
+			return false;
+		});
+		if (linked) installations = await listInstallations(db, userId);
+	}
 
 	return (
 		<div className="flex flex-col gap-8">

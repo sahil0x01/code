@@ -47,6 +47,19 @@ export async function upsertInstallation(db: Db, values: NewInstallation) {
 		});
 }
 
+/**
+ * Saves an installation the webhook never linked. Never moves one that is already saved,
+ * whoever it belongs to. True when it was saved now.
+ */
+export async function linkInstallation(db: Db, values: NewInstallation) {
+	const rows = await db
+		.insert(installation)
+		.values(values)
+		.onConflictDoNothing({ target: installation.id })
+		.returning({ id: installation.id });
+	return rows.length > 0;
+}
+
 export async function getInstallationForUser(
 	db: Db,
 	userId: string,
