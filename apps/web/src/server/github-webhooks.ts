@@ -8,7 +8,7 @@ import {
 	refreshProject,
 	updateInstallation,
 	upsertInstallation,
-} from "@nullfuse/db";
+} from "@prefill/db";
 import { z } from "zod";
 import { env } from "@/env";
 import { db } from "@/server/db";

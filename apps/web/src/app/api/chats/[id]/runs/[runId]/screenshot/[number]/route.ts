@@ -1,4 +1,4 @@
-import { getRunRecording } from "@nullfuse/db";
+import { getRunRecording } from "@prefill/db";
 import type { NextRequest } from "next/server";
 import { handleVideo } from "@/lib/video-handler";
 import { db } from "@/server/db";

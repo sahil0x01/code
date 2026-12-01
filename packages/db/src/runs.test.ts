@@ -434,11 +434,11 @@ describe("setWorkingBranchIfUnset", () => {
 		const { userId, projectId } = await owner();
 		const created = await start(userId, projectId);
 
-		await setWorkingBranchIfUnset(db, created.chatId, "nullfuse/chat-aaaa");
-		await setWorkingBranchIfUnset(db, created.chatId, "nullfuse/chat-bbbb");
+		await setWorkingBranchIfUnset(db, created.chatId, "prefill/chat-aaaa");
+		await setWorkingBranchIfUnset(db, created.chatId, "prefill/chat-bbbb");
 
 		const [row] = await db.select().from(chat).where(eq(chat.id, created.chatId));
-		expect(row?.workingBranch).toBe("nullfuse/chat-aaaa");
+		expect(row?.workingBranch).toBe("prefill/chat-aaaa");
 	});
 });
 

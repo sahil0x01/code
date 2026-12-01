@@ -45,7 +45,7 @@ describe("Agent37Driver requests", () => {
 			body: {
 				template: "browser-template",
 				network: { allow: ["github.com"] },
-				metadata: { app: "nullfuse" },
+				metadata: { app: "prefill" },
 				auto_sleep: true,
 				resources: { cpu: 2, memory: 4, disk: 4 },
 			},
@@ -110,7 +110,7 @@ describe("Agent37Driver requests", () => {
 				deleted.push(url.split("/").at(-1) ?? "");
 				return reply(200, {});
 			}
-			const ours = { app: "nullfuse" };
+			const ours = { app: "prefill" };
 			return reply(200, {
 				data: [
 					{ id: "old", created: 1000, metadata: ours },
@@ -132,7 +132,7 @@ const hasDocker = await dockerAvailable();
 
 // Commands run in a real Linux container, with the same limits the service puts on them.
 describe.skipIf(!hasDocker)("Agent37Driver commands", () => {
-	const name = `nf-agent37-test-${randomBytes(4).toString("hex")}`;
+	const name = `pf-agent37-test-${randomBytes(4).toString("hex")}`;
 	let sandbox: Sandbox;
 	const largest = { command: 0 };
 

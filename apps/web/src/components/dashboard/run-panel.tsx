@@ -1,4 +1,4 @@
-import type { ActivityStep, listRuns } from "@nullfuse/db";
+import type { ActivityStep, listRuns } from "@prefill/db";
 import { stopRun } from "@/actions/chats";
 import { Disclosure } from "@/components/ui/disclosure";
 import { buttonClass } from "@/components/ui/styles";

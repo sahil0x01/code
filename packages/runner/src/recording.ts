@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readText, recordingHarness, type Sandbox } from "@nullfuse/sandbox";
+import { readText, recordingHarness, type Sandbox } from "@prefill/sandbox";
 
 const START_TIMEOUT_MS = 90_000;
 const SCRIPT_TIMEOUT_MS = 60_000;
@@ -100,7 +100,7 @@ type HarnessRequest = Omit<RecordingRequest, "script" | "startCommand" | "port">
 /** Runs the harness once and returns the text of its result file, or why there is none. */
 export async function runHarness(sandbox: Sandbox, request: HarnessRequest) {
 	// Outside the workspace, so none of this is committed with the change.
-	const base = `/tmp/nullfuse-recording-${randomBytes(6).toString("hex")}`;
+	const base = `/tmp/prefill-recording-${randomBytes(6).toString("hex")}`;
 	const outDir = `${base}/out`;
 	const startTimeoutMs = request.startTimeoutMs ?? START_TIMEOUT_MS;
 	const scriptTimeoutMs = request.scriptTimeoutMs ?? SCRIPT_TIMEOUT_MS;
@@ -157,7 +157,7 @@ export async function recordPage(sandbox: Sandbox, html: string, signal?: AbortS
 }
 
 /** Where the agent is asked to leave its script: outside the workspace, so it is never committed. */
-export const SCRIPT_PATH = "/tmp/nullfuse-record/script.mjs";
+export const SCRIPT_PATH = "/tmp/prefill-record/script.mjs";
 
 /** Sends a file straight from the sandbox, which only ever sees a link for this one object. */
 export async function uploadFile(

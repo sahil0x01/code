@@ -1,4 +1,4 @@
-import type { Sandbox } from "@nullfuse/sandbox";
+import type { Sandbox } from "@prefill/sandbox";
 import { generateText, isStepCount, type LanguageModel, tool, type ToolSet } from "ai";
 import { z } from "zod";
 import type { AgentStep, RunAgentOptions } from "./agent";

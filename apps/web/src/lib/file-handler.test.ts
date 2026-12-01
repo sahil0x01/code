@@ -32,11 +32,11 @@ describe("handleFiles", () => {
 					return list;
 				},
 			}),
-			{ userId: "me", projectId: id, branch: "nullfuse/chat-1" },
+			{ userId: "me", projectId: id, branch: "prefill/chat-1" },
 		);
 		expect(response.status).toBe(200);
 		expect(await response.json()).toMatchObject({ branch: "main" });
-		expect(asked).toEqual(["nullfuse/chat-1", "main"]);
+		expect(asked).toEqual(["prefill/chat-1", "main"]);
 	});
 
 	it("says when the project is disconnected, without asking GitHub", async () => {
@@ -126,11 +126,11 @@ describe("handleFile", () => {
 	});
 
 	it("reads the asked branch, and links to the file on GitHub", async () => {
-		const response = await handleFile(reading(), { ...input, branch: "nullfuse/chat-1", path: "a b/#1.ts" });
+		const response = await handleFile(reading(), { ...input, branch: "prefill/chat-1", path: "a b/#1.ts" });
 		expect(await response.json()).toEqual({
 			state: "ok",
 			text: "hi",
-			url: "https://github.com/me/repo/blob/nullfuse/chat-1/a%20b/%231.ts",
+			url: "https://github.com/me/repo/blob/prefill/chat-1/a%20b/%231.ts",
 		});
 	});
 
@@ -143,10 +143,10 @@ describe("handleFile", () => {
 					return { state: "missing" };
 				},
 			}),
-			{ ...input, branch: "nullfuse/chat-1" },
+			{ ...input, branch: "prefill/chat-1" },
 		);
 		expect(await response.json()).toMatchObject({ state: "missing" });
-		expect(asked).toEqual(["nullfuse/chat-1"]);
+		expect(asked).toEqual(["prefill/chat-1"]);
 	});
 });
 

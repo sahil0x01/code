@@ -1,6 +1,6 @@
 "use client";
 
-import { PROVIDERS, type ProviderId, SMALL_CONTEXT_TOKENS } from "@nullfuse/models/providers";
+import { PROVIDERS, type ProviderId, SMALL_CONTEXT_TOKENS } from "@prefill/models/providers";
 import { useActionState, useId, useState } from "react";
 import { addModel, type ModelState, removeModel, testModel } from "@/actions/models";
 import { Busy } from "@/components/ui/loading";

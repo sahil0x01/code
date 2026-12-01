@@ -1,4 +1,4 @@
-import type { RunLive } from "@nullfuse/db";
+import type { RunLive } from "@prefill/db";
 import { z } from "zod";
 
 export type LiveRow = { status: string; live: RunLive | null };

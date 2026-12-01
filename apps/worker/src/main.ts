@@ -1,24 +1,26 @@
 import { parseCrontab, run, runMigrations } from "graphile-worker";
 import { loadEnv } from "./env";
+import { flushErrors, reported, startErrorReporting } from "./errors";
 import { CRONTAB, runTasks, upkeepTasks } from "./tasks";
 
 // Two pools in one process, so long runs can never hold up sweeps and merges.
 async function main() {
 	const env = loadEnv();
+	startErrorReporting(env.SENTRY_DSN);
 	const connectionString = env.DATABASE_URL;
 	await runMigrations({ connectionString });
 
 	const runs = await run({
 		connectionString,
 		concurrency: env.WORKER_CONCURRENCY,
-		taskList: runTasks,
+		taskList: reported(runTasks),
 		parsedCronItems: [],
 		noHandleSignals: true,
 	});
 	const upkeep = await run({
 		connectionString,
 		concurrency: 3,
-		taskList: upkeepTasks,
+		taskList: reported(upkeepTasks),
 		parsedCronItems: parseCrontab(CRONTAB),
 		noHandleSignals: true,
 	});
@@ -32,7 +34,7 @@ async function main() {
 		stopping = true;
 		console.log(`${signal}: stopping`);
 		await Promise.race([
-			Promise.allSettled([runs.stop(), upkeep.stop()]),
+			Promise.allSettled([runs.stop(), upkeep.stop(), flushErrors()]),
 			new Promise((resolve) => setTimeout(resolve, 5_000)),
 		]);
 		process.exit(0);
@@ -43,6 +45,7 @@ async function main() {
 	await Promise.race([runs.promise, upkeep.promise]);
 	if (stopping) return;
 	console.error("a worker pool stopped unexpectedly");
+	await flushErrors();
 	process.exit(1);
 }
 

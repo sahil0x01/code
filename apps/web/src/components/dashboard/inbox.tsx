@@ -1,6 +1,6 @@
 "use client";
 
-import type { FinishedRun } from "@nullfuse/db";
+import type { FinishedRun } from "@prefill/db";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, Suspense, useCallback, useContext, useEffect, useState } from "react";

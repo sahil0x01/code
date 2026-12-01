@@ -1,5 +1,5 @@
-import { PLATFORM_MODEL_IDS, type PlatformModelId } from "@nullfuse/agent";
-import { type Db, getUserModelSecret } from "@nullfuse/db";
+import { PLATFORM_MODEL_IDS, type PlatformModelId } from "@prefill/agent";
+import { type Db, getUserModelSecret } from "@prefill/db";
 import {
 	callSettings,
 	checkBaseUrl,
@@ -9,9 +9,9 @@ import {
 	ownInputs,
 	parseOwnModelKey,
 	priceUsage,
-} from "@nullfuse/models";
-import type { RunnerDeps } from "@nullfuse/runner";
-import { decryptModelKey } from "@nullfuse/secrets";
+} from "@prefill/models";
+import type { RunnerDeps } from "@prefill/runner";
+import { decryptModelKey } from "@prefill/secrets";
 
 // The names the chat offers (apps/web/src/lib/chat.ts).
 export function platformModelId(modelKey: string): PlatformModelId {

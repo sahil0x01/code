@@ -1,5 +1,5 @@
-import { MAX_MESSAGE_LENGTH } from "@nullfuse/pulls/limits";
-import { isOwnModelKey, ownModelKey, parseOwnModelKey } from "@nullfuse/models/providers";
+import { MAX_MESSAGE_LENGTH } from "@prefill/pulls/limits";
+import { isOwnModelKey, ownModelKey, parseOwnModelKey } from "@prefill/models/providers";
 
 export const MODELS = [
 	{ id: "deepseek-flash", label: "DeepSeek Flash", hint: "Default" },

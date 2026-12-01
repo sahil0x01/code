@@ -11,8 +11,8 @@ import {
 	loadRunContext,
 	requestMerge,
 	setPullRequest,
-} from "@nullfuse/db";
-import { connect, Fixtures } from "@nullfuse/db/testing";
+} from "@prefill/db";
+import { connect, Fixtures } from "@prefill/db/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { type MergeDeps, runMerges, stepMerge } from "./index";
 

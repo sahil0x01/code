@@ -9,6 +9,7 @@ import {
 	integer,
 	jsonb,
 	pgTable,
+	primaryKey,
 	text,
 	timestamp,
 	type AnyPgColumn,
@@ -16,7 +17,7 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
-import type { ProviderId } from "@nullfuse/models/providers";
+import type { ProviderId } from "@prefill/models/providers";
 
 export const waitlist = pgTable("waitlist", {
 	id: uuid("id").primaryKey().defaultRandom(),
@@ -590,3 +591,17 @@ export const freeCreditClaim = pgTable("free_credit_claim", {
 	githubId: bigint("github_id", { mode: "number" }).primaryKey(),
 	createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Monthly free credit top-ups, one per GitHub account per month (UTC). Kept after the account
+ * is deleted, so signing up again in the same month gives nothing more.
+ */
+export const freeCreditTopUp = pgTable(
+	"free_credit_top_up",
+	{
+		githubId: bigint("github_id", { mode: "number" }).notNull(),
+		month: date("month").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+	},
+	(t) => [primaryKey({ columns: [t.githubId, t.month] })],
+);

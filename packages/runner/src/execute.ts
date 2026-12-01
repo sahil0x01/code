@@ -24,8 +24,8 @@ import {
 	webTools,
 	workingBranchFor,
 	type WorkspaceSpec,
-} from "@nullfuse/agent";
-import { parseMessage } from "@nullfuse/agent/commands";
+} from "@prefill/agent";
+import { parseMessage } from "@prefill/agent/commands";
 import {
 	type ClaimResult,
 	addRunUsage,
@@ -58,11 +58,11 @@ import {
 	setWorkingBranchIfUnset,
 	touchRun,
 	MODEL_MARKUP,
-} from "@nullfuse/db";
-import { type ModelInputs, TEXT_ONLY } from "@nullfuse/models/media";
-import { isOwnModelKey } from "@nullfuse/models/providers";
-import { type Sandbox, SandboxCapacityError, type SandboxDriver } from "@nullfuse/sandbox";
-import { recordingKey, screenshotKey } from "@nullfuse/storage";
+} from "@prefill/db";
+import { type ModelInputs, TEXT_ONLY } from "@prefill/models/media";
+import { isOwnModelKey } from "@prefill/models/providers";
+import { type Sandbox, SandboxCapacityError, type SandboxDriver } from "@prefill/sandbox";
+import { recordingKey, screenshotKey } from "@prefill/storage";
 import type { LanguageModel } from "ai";
 import { attachFiles } from "./attachments";
 import { checkAppTool } from "./check-app";

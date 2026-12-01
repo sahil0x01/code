@@ -1,5 +1,5 @@
-import { claimRun, createChat } from "@nullfuse/db";
-import { connect, Fixtures } from "@nullfuse/db/testing";
+import { claimRun, createChat } from "@prefill/db";
+import { connect, Fixtures } from "@prefill/db/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { type Enqueue, sweepRuns } from "./sweep";
 

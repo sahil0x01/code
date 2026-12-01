@@ -1,4 +1,4 @@
-import type { listChats } from "@nullfuse/db";
+import type { listChats } from "@prefill/db";
 import Link from "next/link";
 import { relativeTime } from "@/lib/time";
 import { RunStatusBadge, UnreadMark } from "./run-status";

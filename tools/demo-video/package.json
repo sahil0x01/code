@@ -2,11 +2,11 @@
 	"name": "demo-video",
 	"version": "0.0.0",
 	"private": true,
-	"description": "Remotion project that renders the example verification recording used on the landing page. Not part of the pnpm workspace: install with `pnpm install --ignore-workspace`.",
+	"description": "Remotion project that renders the launch video on the landing page. It cuts in real recordings from apps/web/public/demo. Not part of the pnpm workspace: install with `pnpm install --ignore-workspace`.",
 	"scripts": {
-		"studio": "remotion studio",
-		"still": "remotion still src/index.ts VerificationDemo out/poster.png --frame=0",
-		"render": "remotion render src/index.ts VerificationDemo out/verification.mp4 --codec=h264 --crf=28 --muted",
+		"studio": "remotion studio src/index.ts --public-dir ../../apps/web/public",
+		"still": "remotion still src/index.ts LaunchVideo out/launch-still.png --public-dir ../../apps/web/public",
+		"render": "remotion render src/index.ts LaunchVideo out/launch.mp4 --public-dir ../../apps/web/public --codec=h264 --crf=20 --muted",
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {

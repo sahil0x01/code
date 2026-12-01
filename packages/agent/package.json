@@ -1,5 +1,5 @@
 {
-  "name": "@nullfuse/agent",
+  "name": "@prefill/agent",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^3.0.89",
-    "@nullfuse/sandbox": "workspace:*",
+    "@prefill/sandbox": "workspace:*",
     "ai": "^7.0.181",
     "zod": "^4.6.7"
   },

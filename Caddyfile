@@ -2,3 +2,11 @@
 	encode zstd gzip
 	reverse_proxy app:3000
 }
+
+# Error tracking (docs/error-tracking.md). Caddy sends Host and X-Forwarded-Proto itself.
+{$ERRORS_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy bugsink:8000 {
+		header_up X-Real-IP {remote_host}
+	}
+}

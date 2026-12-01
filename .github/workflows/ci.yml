@@ -20,18 +20,18 @@ jobs:
       postgres:
         image: postgres:18
         env:
-          POSTGRES_USER: nullfuse
-          POSTGRES_PASSWORD: nullfuse
-          POSTGRES_DB: nullfuse
+          POSTGRES_USER: prefill
+          POSTGRES_PASSWORD: prefill
+          POSTGRES_DB: prefill
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U nullfuse -d nullfuse"
+          --health-cmd "pg_isready -U prefill -d prefill"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
     env:
-      DATABASE_URL: postgres://nullfuse:nullfuse@localhost:5432/nullfuse
+      DATABASE_URL: postgres://prefill:prefill@localhost:5432/prefill
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       BETTER_AUTH_SECRET: ci-only-placeholder-not-a-real-secret-0000
       GITHUB_CLIENT_ID: ci-placeholder

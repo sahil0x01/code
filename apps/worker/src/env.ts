@@ -17,11 +17,13 @@ const schema = z.object({
 	AGENT37_TEMPLATE: z.string().min(1).optional(),
 	AGENT37_BROWSER_TEMPLATE: z.string().min(1).optional(),
 	DAYTONA_API_KEY: z.string().min(1).optional(),
-	DAYTONA_SNAPSHOT: z.string().min(1).default("nullfuse-sandbox"),
+	DAYTONA_SNAPSHOT: z.string().min(1).default("prefill-sandbox"),
 	// "restricted" limits sandboxes to code hosts and package registries. The default for Docker.
 	SANDBOX_NETWORK: z.enum(["open", "restricted"]).optional(),
 	// More domains a restricted sandbox may reach, comma separated.
 	SANDBOX_ALLOW_DOMAINS: z.string().optional(),
+	// Error reports go to our own Bugsink when this is set (docs/error-tracking.md).
+	SENTRY_DSN: z.preprocess((value) => (value === "" ? undefined : value), z.url().optional()),
 	MAX_RUNNING_PER_USER: z.coerce.number().int().positive().default(5),
 	// Runs this worker works on at once. Each mostly waits on the model and the sandbox.
 	WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(10),

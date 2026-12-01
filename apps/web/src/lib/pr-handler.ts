@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PullResponse } from "@nullfuse/pulls/status";
+import type { PullResponse } from "@prefill/pulls/status";
 
 type Chat = { pullRequestNumber: number | null; projectName: string; installationId: number | null };
 

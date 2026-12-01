@@ -1,4 +1,4 @@
-import { commandOptions, parseMentions, parseMessage } from "@nullfuse/agent/commands";
+import { commandOptions, parseMentions, parseMessage } from "@prefill/agent/commands";
 import { describe, expect, it } from "vitest";
 import { activeToken, applySuggestion, suggestCommands, suggestFiles } from "./suggest";
 

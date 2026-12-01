@@ -10,11 +10,11 @@ describe.skipIf(!config)("R2", () => {
 		const store = createR2Store(config);
 		const key = `recordings/live-test/${Date.now()}.webm`;
 
-		const put = await fetch(await store.uploadUrl(key), { method: "PUT", body: "nullfuse" });
+		const put = await fetch(await store.uploadUrl(key), { method: "PUT", body: "prefill" });
 		expect(put.status).toBe(200);
 		try {
 			const download = await store.downloadUrl(key);
-			expect(await (await fetch(download)).text()).toBe("nullfuse");
+			expect(await (await fetch(download)).text()).toBe("prefill");
 			expect((await fetch(download.split("?")[0] ?? "")).ok).toBe(false);
 		} finally {
 			await store.remove(key);

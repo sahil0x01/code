@@ -1,4 +1,4 @@
-import { listChats } from "@nullfuse/db";
+import { listChats } from "@prefill/db";
 import { Skeleton } from "@/components/ui/loading";
 import { db } from "@/server/db";
 import { requireSession } from "@/server/session";

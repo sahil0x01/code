@@ -1,5 +1,5 @@
 import "server-only";
-import { githubIdOf } from "@nullfuse/db";
+import { githubIdOf } from "@prefill/db";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/server/db";

@@ -1,5 +1,5 @@
 import "server-only";
-import { createR2Store, r2ConfigFrom } from "@nullfuse/storage";
+import { createR2Store, r2ConfigFrom } from "@prefill/storage";
 import { env } from "@/env";
 
 export function recordingStore() {

@@ -6,7 +6,8 @@ import {
 	hasClaimedFreeCredits,
 	isInvited,
 	signInIdentity,
-} from "@nullfuse/db";
+	topUpFreeCredits,
+} from "@prefill/db";
 import { APIError } from "better-auth/api";
 import { env } from "@/env";
 import { githubAccountCreatedAt, isOldEnough } from "@/lib/github-account";
@@ -27,9 +28,13 @@ export const NOT_INVITED = "not_invited";
 /**
  * Admins and invited people always get free credits. Others only with an old enough GitHub
  * account, while this month's grants last. Refused ones are tried again at their next sign-in.
+ * An account that already has them gets this month's top-up (the worker also gives it daily).
  */
 async function welcome(userId: string, githubId: number, trusted: boolean) {
-	if (await hasClaimedFreeCredits(db, githubId)) return;
+	if (await hasClaimedFreeCredits(db, githubId)) {
+		await topUpFreeCredits(db, { userId, githubId, target: fromCredits(freeCredits) });
+		return;
+	}
 	if (!trusted) {
 		const createdAt = await githubAccountCreatedAt(githubId, {
 			clientId: env.GITHUB_CLIENT_ID,

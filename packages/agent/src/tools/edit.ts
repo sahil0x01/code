@@ -1,4 +1,4 @@
-import { MAX_OUTPUT_BYTES, readText, type Sandbox } from "@nullfuse/sandbox";
+import { MAX_OUTPUT_BYTES, readText, type Sandbox } from "@prefill/sandbox";
 import { tool } from "ai";
 import { z } from "zod";
 import { ToolError } from "../errors";

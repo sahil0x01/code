@@ -1,4 +1,4 @@
-import { getRunLive } from "@nullfuse/db";
+import { getRunLive } from "@prefill/db";
 import type { NextRequest } from "next/server";
 import { handleLive } from "@/lib/live-handler";
 import { db } from "@/server/db";

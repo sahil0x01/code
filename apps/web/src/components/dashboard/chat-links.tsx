@@ -1,7 +1,7 @@
 "use client";
 
 import { PixelChevron } from "@/components/ui/pixel-chevron";
-import type { ChatReviewState, RunStatus } from "@nullfuse/db";
+import type { ChatReviewState, RunStatus } from "@prefill/db";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useState } from "react";

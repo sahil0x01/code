@@ -6,7 +6,7 @@ import {
 	listEnvVars,
 	updateProjectSetup,
 	upsertEnvVar,
-} from "@nullfuse/db";
+} from "@prefill/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/server/db";

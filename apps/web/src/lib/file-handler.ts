@@ -1,4 +1,4 @@
-import { errorStatus } from "@nullfuse/pulls";
+import { errorStatus } from "@prefill/pulls";
 import { z } from "zod";
 import type { FileContent, FileList } from "./file-source";
 

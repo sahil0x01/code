@@ -67,14 +67,14 @@ describe("createTokenMinter", () => {
 
 describe("sandbox driver settings", () => {
 	it("uses Docker unless told otherwise, and needs a key for Daytona", () => {
-		expect(loadEnv(valid)).toMatchObject({ SANDBOX_DRIVER: "docker", DAYTONA_SNAPSHOT: "nullfuse-sandbox" });
+		expect(loadEnv(valid)).toMatchObject({ SANDBOX_DRIVER: "docker", DAYTONA_SNAPSHOT: "prefill-sandbox" });
 		expect(() => loadEnv({ ...valid, SANDBOX_DRIVER: "daytona" })).toThrow(/DAYTONA_API_KEY/);
 		expect(loadEnv({ ...valid, SANDBOX_DRIVER: "daytona", DAYTONA_API_KEY: "k" }).SANDBOX_DRIVER).toBe("daytona");
 	});
 });
 
 describe("createPullRequestOpener", () => {
-	const input = { installationId: 1, repository: "me/repo", head: "nullfuse/chat-ab", base: "main", title: "T", body: "B" };
+	const input = { installationId: 1, repository: "me/repo", head: "prefill/chat-ab", base: "main", title: "T", body: "B" };
 	const mint = async () => "tok";
 	const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
@@ -92,8 +92,8 @@ describe("createPullRequestOpener", () => {
 	it("creates the PR when none is open", async () => {
 		const { calls, fetcher } = fake([reply(200, []), reply(201, { number: 5, html_url: "https://github.com/me/repo/pull/5" })]);
 		expect(await createPullRequestOpener(mint, fetcher)(input)).toEqual({ number: 5, url: "https://github.com/me/repo/pull/5" });
-		expect(calls[0]?.url).toContain("head=me%3Anullfuse%2Fchat-ab");
-		expect(JSON.parse(calls[1]?.body ?? "{}")).toEqual({ title: "T", body: "B", head: "nullfuse/chat-ab", base: "main" });
+		expect(calls[0]?.url).toContain("head=me%3Aprefill%2Fchat-ab");
+		expect(JSON.parse(calls[1]?.body ?? "{}")).toEqual({ title: "T", body: "B", head: "prefill/chat-ab", base: "main" });
 	});
 
 	it("reuses an open PR instead of creating another", async () => {
@@ -103,7 +103,7 @@ describe("createPullRequestOpener", () => {
 	});
 
 	it("returns nothing while the branch has no commits beyond the base", async () => {
-		const { fetcher } = fake([reply(200, []), reply(422, { message: "Validation Failed", errors: [{ message: "No commits between main and nullfuse/chat-ab" }] })]);
+		const { fetcher } = fake([reply(200, []), reply(422, { message: "Validation Failed", errors: [{ message: "No commits between main and prefill/chat-ab" }] })]);
 		expect(await createPullRequestOpener(mint, fetcher)(input)).toBeNull();
 	});
 

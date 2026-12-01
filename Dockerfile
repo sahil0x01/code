@@ -31,8 +31,11 @@ COPY packages/secrets packages/secrets
 COPY packages/storage packages/storage
 COPY packages/pulls packages/pulls
 ARG NEXT_PUBLIC_APP_URL
+# Optional: error reports go to our own Bugsink (docs/error-tracking.md). Empty turns them off.
+ARG NEXT_PUBLIC_SENTRY_DSN=""
 RUN test -n "$NEXT_PUBLIC_APP_URL" || (echo "NEXT_PUBLIC_APP_URL build arg is required" && exit 1)
 ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL \
+    NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN \
     NEXT_OUTPUT=standalone \
     NEXT_TELEMETRY_DISABLED=1 \
     DATABASE_URL=postgres://build:build@localhost:5432/build \
@@ -44,7 +47,7 @@ ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL \
     GITHUB_APP_WEBHOOK_SECRET=build-only-placeholder \
     GITHUB_APP_PRIVATE_KEY_BASE64=build-placeholder \
     ENV_ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-RUN pnpm --filter @nullfuse/web build
+RUN pnpm --filter @prefill/web build
 
 FROM deps AS migrate
 COPY packages/db packages/db
@@ -82,7 +85,7 @@ COPY packages/sandbox/package.json packages/sandbox/
 COPY packages/secrets/package.json packages/secrets/
 COPY packages/storage/package.json packages/storage/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --prod --filter "@nullfuse/worker..."
+    pnpm install --frozen-lockfile --prod --filter "@prefill/worker..."
 COPY packages/agent packages/agent
 COPY packages/db packages/db
 COPY packages/models packages/models

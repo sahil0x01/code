@@ -1,4 +1,4 @@
-import { DEFAULT_ALLOWED_DOMAINS, parseDomains } from "@nullfuse/sandbox";
+import { DEFAULT_ALLOWED_DOMAINS, parseDomains } from "@prefill/sandbox";
 import type { WorkerEnv } from "./env";
 
 type Settings = Pick<

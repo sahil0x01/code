@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { modelSources, savePreferences, setModelSource } from "@nullfuse/db";
+import { modelSources, savePreferences, setModelSource } from "@prefill/db";
 import { auth } from "@/lib/auth";
 import { db } from "@/server/db";
 import { requireSession } from "@/server/session";

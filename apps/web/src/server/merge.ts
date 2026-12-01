@@ -1,6 +1,6 @@
 import "server-only";
-import { loadPull, stepMerge } from "@nullfuse/pulls";
-import { getChatForUser, mergeSinceOf, requestMerge } from "@nullfuse/db";
+import { loadPull, stepMerge } from "@prefill/pulls";
+import { getChatForUser, mergeSinceOf, requestMerge } from "@prefill/db";
 import { getInstallationOctokit } from "@/lib/github-app";
 import { db } from "@/server/db";
 import { enqueueRun, watchMerge } from "@/server/enqueue";

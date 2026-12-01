@@ -4,7 +4,7 @@ import {
 	getInstallationForUser,
 	listInstallations,
 	upsertProjects,
-} from "@nullfuse/db";
+} from "@prefill/db";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";

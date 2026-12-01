@@ -1,6 +1,6 @@
-import { addJob, runJobKey } from "@nullfuse/db";
-import { connect } from "@nullfuse/db/testing";
-import type { ExecuteResult } from "@nullfuse/runner";
+import { addJob, runJobKey } from "@prefill/db";
+import { connect } from "@prefill/db/testing";
+import type { ExecuteResult } from "@prefill/runner";
 import { sql } from "drizzle-orm";
 import { runMigrations, runOnce } from "graphile-worker";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -89,6 +89,7 @@ describe("jobs through Graphile Worker", () => {
 			"merge-pulls",
 			"cleanup-recordings",
 			"refresh-stats",
+			"free-credits",
 		]);
 	});
 });

@@ -1,4 +1,4 @@
-import { type ChatReviewState, listChats } from "@nullfuse/db";
+import { type ChatReviewState, listChats } from "@prefill/db";
 import { ChatList } from "@/components/dashboard/chat-list";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";

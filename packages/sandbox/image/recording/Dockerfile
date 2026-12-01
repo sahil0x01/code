@@ -9,8 +9,8 @@ RUN apt-get update \
     && corepack enable \
     && mkdir /workspace \
     && chown node:node /workspace \
-    && mkdir /opt/nullfuse \
-    && cd /opt/nullfuse \
+    && mkdir /opt/prefill \
+    && cd /opt/prefill \
     && npm install --no-audit --no-fund @playwright/test@1.65.0 \
     && npx playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/* /root/.npm

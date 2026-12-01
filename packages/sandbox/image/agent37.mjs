@@ -15,5 +15,5 @@ export function agent37Template(imageDir, kind) {
 	const folder = kind === "browser" ? path.join(imageDir, "recording") : imageDir;
 	const dockerfile = readFileSync(path.join(folder, "Dockerfile"), "utf8") + ENDING;
 	const hash = createHash("sha256").update(dockerfile).digest("hex").slice(0, 12);
-	return { name: `nullfuse-${kind === "browser" ? "recording" : "sandbox"}-${hash}`, dockerfile };
+	return { name: `prefill-${kind === "browser" ? "recording" : "sandbox"}-${hash}`, dockerfile };
 }

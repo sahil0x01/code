@@ -1,4 +1,4 @@
-import type { Sandbox } from "@nullfuse/sandbox";
+import type { Sandbox } from "@prefill/sandbox";
 import { shellQuote } from "./shell";
 
 export class WorkspaceError extends Error {
@@ -45,7 +45,7 @@ export const SAFE_CONFIG = [
 	.join(" ");
 
 export function workingBranchFor(chatId: string) {
-	return `nullfuse/chat-${chatId.slice(0, 8)}`;
+	return `prefill/chat-${chatId.slice(0, 8)}`;
 }
 
 // The token travels in git's environment, scoped to the repository's host. It is
@@ -154,7 +154,7 @@ export async function saveProgress(
 	return { saved: true, committed, sha: head.stdout.trim() };
 }
 
-// Same shape as `ChangedFile` in @nullfuse/db, which this package does not import.
+// Same shape as `ChangedFile` in @prefill/db, which this package does not import.
 export type ChangedFile = {
 	path: string;
 	status: "added" | "modified" | "deleted" | "renamed";

@@ -43,6 +43,13 @@ export default function PrivacyPage() {
 					do not store the answer.
 				</li>
 				<li>
+					<strong>Error reports.</strong> When something breaks, the app sends
+					a report to an error tracker we run on our own server: the error, where
+					in our code it happened, the page address, and your browser type. It
+					holds no cookies, account details or the content of your requests, and
+					we remove known secret values before it is sent.
+				</li>
+				<li>
 					<strong>Server logs.</strong> Like any website, our server records
 					your IP address, the time, the page you asked for, and your browser
 					type. We use this for security and to fix problems.
@@ -120,8 +127,11 @@ export default function PrivacyPage() {
 				<li>
 					Your account and your work: until you delete them. Deleting a chat
 					deletes its messages and runs; deleting your account deletes all of it.
-					A record that your GitHub account already received free credits is
-					kept, holding only the numeric GitHub id.
+					A record that your GitHub account already received free credits, and
+					in which months, is kept, holding only the numeric GitHub id.
+				</li>
+				<li>
+					Error reports: 90 days, then deleted.
 				</li>
 				<li>
 					Database backups: kept on our server for 14 days, so something you

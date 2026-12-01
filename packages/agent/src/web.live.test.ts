@@ -4,7 +4,7 @@ import { parallelWeb } from "./web";
 import { webSources } from "./web-format";
 
 // Calls the real service and costs a fraction of a cent, so it is opt-in:
-//   PARALLEL_API_KEY=... pnpm --filter @nullfuse/agent test
+//   PARALLEL_API_KEY=... pnpm --filter @prefill/agent test
 const apiKey = process.env.PARALLEL_API_KEY;
 
 describe.skipIf(!apiKey)("web tools with the real service", () => {

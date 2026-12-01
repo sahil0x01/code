@@ -1,5 +1,5 @@
-import type { Sandbox } from "@nullfuse/sandbox";
-import { TEXT_ONLY } from "@nullfuse/models/media";
+import type { Sandbox } from "@prefill/sandbox";
+import { TEXT_ONLY } from "@prefill/models/media";
 import { describe, expect, it } from "vitest";
 import { attachFiles, safeName } from "./attachments";
 
@@ -27,7 +27,7 @@ describe("attachFiles", () => {
 		);
 
 		expect(written.size).toBe(3);
-		expect([...written.keys()].every((path) => path.startsWith("/tmp/nullfuse-attachments/"))).toBe(true);
+		expect([...written.keys()].every((path) => path.startsWith("/tmp/prefill-attachments/"))).toBe(true);
 		const parts = message?.content as { type: string; text?: string; mediaType?: string }[];
 		expect(parts.map((part) => part.mediaType ?? part.type)).toEqual(["text", "image/png"]);
 		expect(parts[0]?.text).toContain("Fix this");

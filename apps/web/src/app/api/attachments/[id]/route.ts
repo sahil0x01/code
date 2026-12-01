@@ -1,4 +1,4 @@
-import { getAttachment } from "@nullfuse/db";
+import { getAttachment } from "@prefill/db";
 import { z } from "zod";
 import { attachmentResponse } from "@/lib/attachment-response";
 import { db } from "@/server/db";

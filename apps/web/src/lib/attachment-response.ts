@@ -1,4 +1,4 @@
-import { isImage } from "@nullfuse/models/media";
+import { isImage } from "@prefill/models/media";
 
 /** Only pictures are shown in the browser. Anything else is downloaded, so it cannot run as a page. */
 export function attachmentResponse(file: { name: string; mediaType: string; data: Buffer }) {

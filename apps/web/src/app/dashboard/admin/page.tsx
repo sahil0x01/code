@@ -1,4 +1,4 @@
-import { listInvites, listUsersWithCredits, listWaitlist } from "@nullfuse/db";
+import { listInvites, listUsersWithCredits, listWaitlist } from "@prefill/db";
 import { revokeInviteAction, inviteWaitlistAction } from "@/actions/admin";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";

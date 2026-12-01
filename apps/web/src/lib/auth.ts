@@ -4,7 +4,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { env } from "@/env";
 import { db } from "@/server/db";
-import { deleteWaitlistEntry } from "@nullfuse/db";
+import { deleteWaitlistEntry } from "@prefill/db";
 import { admit } from "@/server/access";
 
 export const auth = betterAuth({

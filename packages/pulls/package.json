@@ -1,5 +1,5 @@
 {
-  "name": "@nullfuse/pulls",
+  "name": "@prefill/pulls",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@nullfuse/db": "workspace:*"
+    "@prefill/db": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

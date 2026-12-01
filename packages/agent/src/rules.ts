@@ -1,4 +1,4 @@
-import type { Sandbox } from "@nullfuse/sandbox";
+import type { Sandbox } from "@prefill/sandbox";
 
 const FILES = ["AGENTS.md", "CLAUDE.md"];
 const MAX_CHARS = 20_000;

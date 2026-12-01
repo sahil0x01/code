@@ -1,4 +1,4 @@
-import type { EarlierRun } from "@nullfuse/db";
+import type { EarlierRun } from "@prefill/db";
 import { describe, expect, it } from "vitest";
 import { withEarlierWork, workSummary } from "./memory";
 

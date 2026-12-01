@@ -14,8 +14,8 @@ import {
 	renameChat,
 	requestStop,
 	type SendResult,
-} from "@nullfuse/db";
-import { commandOptions } from "@nullfuse/agent/commands";
+} from "@prefill/db";
+import { commandOptions } from "@prefill/agent/commands";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";

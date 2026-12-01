@@ -1,4 +1,4 @@
-import { getProjectForUser } from "@nullfuse/db";
+import { getProjectForUser } from "@prefill/db";
 import type { NextRequest } from "next/server";
 import { handleFiles } from "@/lib/file-handler";
 import { listFiles } from "@/lib/file-source";

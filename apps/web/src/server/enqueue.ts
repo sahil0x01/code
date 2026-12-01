@@ -1,5 +1,5 @@
 import "server-only";
-import { addJob, mergeJobKey, RUN_JOB_ATTEMPTS, runJobKey } from "@nullfuse/db";
+import { addJob, mergeJobKey, RUN_JOB_ATTEMPTS, runJobKey } from "@prefill/db";
 import { db } from "@/server/db";
 
 // Starting the run must never fail the user's message: it is already saved and

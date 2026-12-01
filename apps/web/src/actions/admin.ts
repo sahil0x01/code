@@ -1,6 +1,6 @@
 "use server";
 
-import { addCredits, addInvite, fromCredits, listInstallations, revokeInvite } from "@nullfuse/db";
+import { addCredits, addInvite, fromCredits, listInstallations, revokeInvite } from "@prefill/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getInstallationOctokit } from "@/lib/github-app";

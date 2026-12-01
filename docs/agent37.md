@@ -8,7 +8,7 @@ Written from Agent37's documentation (read 2026-11-28). **Not yet tried against 
 2. Build both images in your workspace, from the repository root:
 
 ```bash
-AGENT37_API_KEY=sk_live_... pnpm --filter @nullfuse/sandbox agent37:templates
+AGENT37_API_KEY=sk_live_... pnpm --filter @prefill/sandbox agent37:templates
 ```
 
 3. In the worker's environment set `SANDBOX_DRIVER=agent37` and `AGENT37_API_KEY`. Run the build again

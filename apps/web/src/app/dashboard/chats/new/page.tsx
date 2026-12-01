@@ -1,4 +1,4 @@
-import { getModelSource, listProjects, listUserModels } from "@nullfuse/db";
+import { getModelSource, listProjects, listUserModels } from "@prefill/db";
 import { startingModel } from "@/lib/chat";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";

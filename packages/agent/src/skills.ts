@@ -1,4 +1,4 @@
-import type { Sandbox } from "@nullfuse/sandbox";
+import type { Sandbox } from "@prefill/sandbox";
 
 const FOLDERS = [".agents/skills", ".claude/skills"];
 const MAX_SKILLS = 50;
