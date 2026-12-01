@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useId } from "react";
+import { useActionState, useId, useState } from "react";
 import { type AdminState, grantCreditsAction, inviteAction } from "@/actions/admin";
 import { Busy } from "@/components/ui/loading";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { buttonClass, field } from "@/components/ui/styles";
 
 const idle: AdminState = { status: "idle" };
@@ -48,6 +49,7 @@ export function InviteForm() {
 
 export function GrantForm({ users }: { users: { id: string; label: string }[] }) {
 	const [state, action, pending] = useActionState(grantCreditsAction, idle);
+	const [chosen, setChosen] = useState(users[0]?.id ?? "");
 	const userId = useId();
 	const credits = useId();
 	const note = useId();
@@ -56,13 +58,15 @@ export function GrantForm({ users }: { users: { id: string; label: string }[] })
 			<label htmlFor={userId} className="font-mono text-xs uppercase text-subtle">
 				User
 			</label>
-			<select id={userId} name="userId" required className={field}>
-				{users.map((user) => (
-					<option key={user.id} value={user.id}>
-						{user.label}
-					</option>
-				))}
-			</select>
+			<SelectMenu
+				id={userId}
+				name="userId"
+				required
+				aria-label="User"
+				value={chosen}
+				onChange={setChosen}
+				options={users.map((user) => ({ value: user.id, label: user.label }))}
+			/>
 			<label htmlFor={credits} className="font-mono text-xs uppercase text-subtle">
 				Credits (1 credit = $0.01, negative takes away)
 			</label>

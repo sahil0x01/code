@@ -64,7 +64,8 @@ export function ownInputs(
 ): ModelInputs {
 	if (provider === "deepseek") return deepseekInputs(modelId);
 	// Many servers cannot take an image back from a tool, so only the message carries one.
-	if (provider === "openai-compatible") return { ...TEXT_ONLY, image: readsImages };
+	// The user's word, or the catalog's when it knows the model at that address.
+	if (provider === "openai-compatible") return { ...TEXT_ONLY, image: readsImages || (listed?.includes("image") ?? false) };
 	const reads = listed ?? ["image", "pdf"];
 	const image = reads.includes("image");
 	return {

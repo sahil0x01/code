@@ -9,7 +9,8 @@ export type CheckResult = { ok: true } | { ok: false; message: string };
 export async function checkModel(config: ModelConfig, options: ModelOptions = {}): Promise<CheckResult> {
 	try {
 		const result = await generateText({
-			model: createUserModel(config, options),
+			// A check is a conversation of its own.
+			model: createUserModel(config, { session: crypto.randomUUID(), ...options }),
 			providerOptions: callSettings(config.provider, "low").providerOptions,
 			prompt: "Call the ping tool now, with ok set to true. Do not reply with text.",
 			tools: { ping: tool({ description: "Confirms the connection.", inputSchema: z.object({ ok: z.boolean() }) }) },

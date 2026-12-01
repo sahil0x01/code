@@ -17,7 +17,7 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
-import type { ProviderId } from "@prefill/models/providers";
+import type { ConnectionModel, ProviderId } from "@prefill/models/providers";
 
 export const waitlist = pgTable("waitlist", {
 	id: uuid("id").primaryKey().defaultRandom(),
@@ -134,38 +134,38 @@ export const userPreference = pgTable("user_preference", {
 export const modelSources = ["credits", "own"] as const;
 export type ModelSource = (typeof modelSources)[number];
 
-/** A model a user added with their own API key. */
-export const userModel = pgTable(
-	"user_model",
+/**
+ * A user's own API key for one provider (and, for an OpenAI-compatible one, one address). Every
+ * model the key can use is offered in the chat, so a key is saved once, not once per model.
+ */
+export const modelConnection = pgTable(
+	"model_connection",
 	{
 		id: uuid("id").primaryKey(),
 		userId: text("user_id")
 			.notNull()
 			.references(() => user.id, { onDelete: "cascade" }),
 		provider: text("provider").$type<ProviderId>().notNull(),
-		modelId: text("model_id").notNull(),
 		label: text("label").notNull(),
 		baseUrl: text("base_url"),
+		// Encrypted with the id, user, provider and address as context (see @prefill/secrets).
 		keyEncrypted: text("key_encrypted").notNull(),
 		keyLast4: text("key_last4").notNull(),
-		contextTokens: integer("context_tokens"),
-		maxOutputTokens: integer("max_output_tokens"),
-		// Dollars per million tokens. Null when the price is not known.
-		price: jsonb("price").$type<UserModelPrice>(),
+		// The chat models the key listed, with catalog details, as of `modelsLoadedAt`.
+		models: jsonb("models").$type<ConnectionModel[]>().notNull().default([]),
+		modelsLoadedAt: timestamp("models_loaded_at", { withTimezone: true }).notNull().defaultNow(),
 		// The most tokens one run may use. Null for the server's limit.
 		maxRunTokens: integer("max_run_tokens"),
-		// The user's word that a model at their own address can look at images.
+		// The user's word that models at their own address can look at images.
 		readsImages: boolean("reads_images").notNull().default(false),
 		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 		testedAt: timestamp("tested_at", { withTimezone: true }).notNull().defaultNow(),
 	},
 	(t) => [
-		index("user_model_user_idx").on(t.userId),
-		unique("user_model_user_label_unique").on(t.userId, t.label),
+		index("model_connection_user_idx").on(t.userId),
+		unique("model_connection_user_label_unique").on(t.userId, t.label),
 	],
 );
-
-export type UserModelPrice = { input: number; output: number; cacheRead: number; cacheWrite: number };
 
 export const installation = pgTable("installation", {
 	id: bigint("id", { mode: "number" }).primaryKey(),
@@ -362,8 +362,11 @@ export type RunVerification = {
 	output: string;
 };
 
-export const reasoningLevels = ["off", "low", "high", "max"] as const;
-export type ReasoningLevel = (typeof reasoningLevels)[number];
+/**
+ * A run's thinking choice: one of Prefill's four levels (off, low, high, max) for its own models,
+ * or a value as a user's own model names it (such as "medium" or "xhigh").
+ */
+export type ReasoningLevel = string;
 
 /** What the model is writing right now, for the step that has not finished yet. */
 export type RunLive = {

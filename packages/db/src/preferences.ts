@@ -1,6 +1,6 @@
 import { count, eq } from "drizzle-orm";
 import type { Db } from "./index";
-import { type ModelSource, userModel, userPreference } from "./schema";
+import { type ModelSource, modelConnection, userPreference } from "./schema";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -51,11 +51,11 @@ export async function getModelSource(db: Db | Tx, userId: string): Promise<Model
 	return row?.source ?? "credits";
 }
 
-/** Switches between our models and the user's own. Own keys need at least one saved model. */
+/** Switches between our models and the user's own. Own keys need at least one saved connection. */
 export function setModelSource(db: Db, userId: string, source: ModelSource) {
 	return db.transaction(async (tx) => {
 		if (source === "own") {
-			const [row] = await tx.select({ n: count() }).from(userModel).where(eq(userModel.userId, userId));
+			const [row] = await tx.select({ n: count() }).from(modelConnection).where(eq(modelConnection.userId, userId));
 			if ((row?.n ?? 0) === 0) return false;
 		}
 		await tx

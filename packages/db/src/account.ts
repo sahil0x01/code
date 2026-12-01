@@ -12,7 +12,7 @@ import {
 	runStep,
 	session,
 	user,
-	userModel,
+	modelConnection,
 	userPreference,
 	waitlist,
 } from "./schema";
@@ -204,17 +204,17 @@ export async function exportAccountData(db: Db, userId: string) {
 
 	const models = await db
 		.select({
-			id: userModel.id,
-			provider: userModel.provider,
-			modelId: userModel.modelId,
-			label: userModel.label,
-			baseUrl: userModel.baseUrl,
-			keyLast4: userModel.keyLast4,
-			readsImages: userModel.readsImages,
-			createdAt: userModel.createdAt,
+			id: modelConnection.id,
+			provider: modelConnection.provider,
+			label: modelConnection.label,
+			baseUrl: modelConnection.baseUrl,
+			keyLast4: modelConnection.keyLast4,
+			models: modelConnection.models,
+			readsImages: modelConnection.readsImages,
+			createdAt: modelConnection.createdAt,
 		})
-		.from(userModel)
-		.where(eq(userModel.userId, userId));
+		.from(modelConnection)
+		.where(eq(modelConnection.userId, userId));
 
 	return {
 		exportedAt: new Date().toISOString(),

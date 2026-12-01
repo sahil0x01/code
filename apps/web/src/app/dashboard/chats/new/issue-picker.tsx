@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Spinner } from "@/components/ui/loading";
 import { PixelIcon } from "@/components/ui/pixel-icon";
-import { buttonClass, field } from "@/components/ui/styles";
+import { buttonClass } from "@/components/ui/styles";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { IssueSummary } from "@/lib/issue";
 import type { IssueResponse } from "@/lib/issue-handler";
@@ -56,23 +57,16 @@ export function IssuePicker({ projectId, onPick }: Props) {
 			) : issues.length === 0 ? (
 				<p className="text-sm text-muted">This repository has no open issues.</p>
 			) : (
-				<select
-					aria-label="Issue"
-					defaultValue=""
-					disabled={busy}
-					onChange={(event) => {
-						const number = event.target.value;
-						if (number) run(async () => onPick(await get<IssueResponse>(`${url}?number=${number}`)));
-					}}
-					className={`${field} min-w-0 max-w-full`}
-				>
-					<option value="">Choose an issue</option>
-					{issues.map((issue) => (
-						<option key={issue.number} value={issue.number}>
-							#{issue.number} {issue.title}
-						</option>
-					))}
-				</select>
+				<div className="w-full max-w-xl">
+					<SelectMenu
+						aria-label="Issue"
+						value=""
+						placeholder="Choose an issue"
+						disabled={busy}
+						onChange={(number) => run(async () => onPick(await get<IssueResponse>(`${url}?number=${number}`)))}
+						options={issues.map((issue) => ({ value: String(issue.number), label: `#${issue.number} ${issue.title}` }))}
+					/>
+				</div>
 			)}
 			{error && (
 				<p role="alert" className="text-sm text-red">

@@ -6,10 +6,10 @@ import {
 	listRunActivity,
 	listRuns,
 	getModelSource,
-	listUserModels,
+	listConnections,
 } from "@prefill/db";
 import { isImage } from "@prefill/models/media";
-import { isOwnModelKey, ownModelKey } from "@prefill/models/providers";
+import { isOwnModelKey } from "@prefill/models/providers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -26,7 +26,7 @@ import { RunPanel } from "@/components/dashboard/run-panel";
 import { Disclosure } from "@/components/ui/disclosure";
 import { buttonClass } from "@/components/ui/styles";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { DEFAULT_REASONING, startingModel } from "@/lib/chat";
+import { DEFAULT_REASONING, ownModelOptions, startingModel } from "@/lib/chat";
 import { formatCost } from "@/lib/format";
 import { db } from "@/server/db";
 import { recordingStore } from "@/server/recordings";
@@ -125,11 +125,11 @@ export default async function ChatPage({
 	const chat = await getChatForUser(db, session.user.id, id);
 	if (!chat) notFound();
 
-	const [messages, runs, overlaps, ownModels, attached, source] = await Promise.all([
+	const [messages, runs, overlaps, connections, attached, source] = await Promise.all([
 		listMessages(db, session.user.id, chat.id),
 		listRuns(db, session.user.id, chat.id),
 		listOverlaps(db, session.user.id, chat.id),
-		listUserModels(db, session.user.id),
+		listConnections(db, session.user.id),
 		listAttachments(db, session.user.id, chat.id),
 		getModelSource(db, session.user.id),
 	]);
@@ -158,14 +158,15 @@ export default async function ChatPage({
 			run.finishedAt && (!latest || run.finishedAt > latest) ? run.finishedAt : latest,
 		null,
 	);
+	const ownModels = ownModelOptions(connections);
 	const defaultModel = startingModel(
 		source,
-		ownModels.map((model) => model.id),
+		ownModels.map((model) => model.key),
 		runs.at(-1)?.model,
 	);
 	const defaultReasoning = runs.at(-1)?.reasoning ?? DEFAULT_REASONING;
 	const modelRemoved =
-		isOwnModelKey(defaultModel) && !ownModels.some((model) => ownModelKey(model.id) === defaultModel);
+		isOwnModelKey(defaultModel) && !ownModels.some((model) => model.key === defaultModel);
 	const tests = runs.findLast((run) => run.verification)?.verification;
 	const testsPassed = tests && tests.exitCode === 0 && !tests.timedOut;
 	// A new step, status or PR can mean new commits on the branch.
@@ -294,7 +295,7 @@ export default async function ChatPage({
 							canMerge={hasPull === true}
 							defaultModel={defaultModel}
 							defaultReasoning={defaultReasoning}
-							ownModels={ownModels.map(({ id, label }) => ({ id, label }))}
+							ownModels={ownModels}
 							source={source}
 							running={
 								running && { id: running.id, stopping: running.stopRequestedAt !== null }

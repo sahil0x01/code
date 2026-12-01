@@ -48,14 +48,18 @@ describe("relativeTime", () => {
 });
 
 describe("startingModel", () => {
-	const mine = "3f2b8c1e-1111-4222-8333-123456789abc";
+	// Own models are named by their key's connection and the model's id at the provider.
+	const mine = "own:3f2b8c1e-1111-4222-8333-123456789abc:glm-5.3";
+	const other = "own:3f2b8c1e-1111-4222-8333-123456789abc:kimi-k3";
 	it("keeps the last model when it fits the chosen source", () => {
 		expect(startingModel("credits", [mine], "deepseek-v4-pro")).toBe("deepseek-v4-pro");
-		expect(startingModel("own", [mine], `own:${mine}`)).toBe(`own:${mine}`);
+		expect(startingModel("own", [mine, other], other)).toBe(other);
 	});
 	it("falls back to the source's first model otherwise", () => {
-		expect(startingModel("credits", [mine], `own:${mine}`)).toBe("deepseek-flash");
-		expect(startingModel("own", [mine], "deepseek-v4-pro")).toBe(`own:${mine}`);
-		expect(startingModel("own", [mine], "own:00000000-0000-0000-0000-000000000000")).toBe(`own:${mine}`);
+		expect(startingModel("credits", [mine], mine)).toBe("deepseek-flash");
+		expect(startingModel("own", [mine], "deepseek-v4-pro")).toBe(mine);
+		// A model that left the key's list, or a name from before connections.
+		expect(startingModel("own", [mine], other)).toBe(mine);
+		expect(startingModel("own", [mine], "own:3f2b8c1e-1111-4222-8333-123456789abc")).toBe(mine);
 	});
 });

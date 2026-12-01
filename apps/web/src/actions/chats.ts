@@ -9,7 +9,7 @@ import {
 	getModelSource,
 	getProjectForUser,
 	listRuns,
-	listUserModels,
+	listConnections,
 	markChatSeen,
 	renameChat,
 	requestStop,
@@ -23,6 +23,7 @@ import {
 	DEFAULT_REASONING,
 	isModelId,
 	isReasoningId,
+	ownModelOptions,
 	startingModel,
 	MAX_MESSAGE_LENGTH,
 	MAX_TITLE_LENGTH,
@@ -309,11 +310,11 @@ export async function approvePlan(formData: FormData) {
 
 	const latest = (await listRuns(db, user.id, chatId.data)).at(-1);
 	if (!latest?.planOnly || latest.status !== "succeeded") return;
-	const [source, own] = await Promise.all([getModelSource(db, user.id), listUserModels(db, user.id)]);
+	const [source, connections] = await Promise.all([getModelSource(db, user.id), listConnections(db, user.id)]);
 	const sent = await addMessage(db, {
 		userId: user.id,
 		chatId: chatId.data,
-		model: startingModel(source, own.map((model) => model.id), latest.model),
+		model: startingModel(source, ownModelOptions(connections).map((model) => model.key), latest.model),
 		reasoning: latest.reasoning,
 		verify: latest.verify,
 		content: "The plan is approved. Carry it out.",

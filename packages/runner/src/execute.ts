@@ -60,7 +60,7 @@ import {
 	MODEL_MARKUP,
 } from "@prefill/db";
 import { type ModelInputs, TEXT_ONLY } from "@prefill/models/media";
-import { isOwnModelKey } from "@prefill/models/providers";
+import { BASIC_LEVELS, closestChoice, isOwnModelKey } from "@prefill/models/providers";
 import { type Sandbox, SandboxCapacityError, type SandboxDriver } from "@prefill/sandbox";
 import { recordingKey, screenshotKey } from "@prefill/storage";
 import type { LanguageModel } from "ai";
@@ -84,7 +84,7 @@ export type RunnerDeps = {
 	/** What one of our models can be given besides text. Text only when left out. */
 	inputs?(modelKey: string): ModelInputs;
 	/** A model the user added with their own key. Throws when it can no longer be used. */
-	ownModel?(input: { userId: string; modelKey: string; reasoning: ReasoningLevel }): Promise<OwnModel>;
+	ownModel?(input: { userId: string; chatId: string; modelKey: string; reasoning: ReasoningLevel }): Promise<OwnModel>;
 	/** A token for git over https, limited to this repository. */
 	githubToken(input: { installationId: number; repository: string }): Promise<string>;
 	decryptEnvValue(projectId: string, name: string, stored: string): string;
@@ -402,6 +402,7 @@ async function perform(
 		if (!deps.ownModel) return failed("Your own models are not set up on this server.");
 		own = await deps.ownModel({
 			userId: context.run.userId,
+			chatId: context.chat.id,
 			modelKey: context.run.model,
 			reasoning: context.run.reasoning,
 		});
@@ -752,7 +753,10 @@ async function perform(
 					? { model: own.model, ...own.settings }
 					: {
 							model: deps.createModel(context.run.model),
-							providerOptions: reasoningOptions(context.run.reasoning),
+							// Prefill's models take its four levels; a value from a user's own model moves to the nearest.
+							providerOptions: reasoningOptions(
+								(closestChoice(context.run.reasoning, BASIC_LEVELS) ?? "high") as (typeof BASIC_LEVELS)[number],
+							),
 						}),
 				sandbox,
 				messages: await attachFiles(sandbox, withEarlierWork(await expanded(), memory), inputs),

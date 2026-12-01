@@ -1,11 +1,11 @@
+import { createHash } from "node:crypto";
 import { PLATFORM_MODEL_IDS, type PlatformModelId } from "@prefill/agent";
-import { type Db, getUserModelSecret } from "@prefill/db";
+import { type Db, getConnectionSecret } from "@prefill/db";
 import {
 	callSettings,
 	checkBaseUrl,
 	createUserModel,
 	explainModelError,
-	lookupModel,
 	ownInputs,
 	parseOwnModelKey,
 	priceUsage,
@@ -20,21 +20,29 @@ export function platformModelId(modelKey: string): PlatformModelId {
 	return id;
 }
 
+/**
+ * A provider's session id for a chat: the same for every run in the chat, so the provider can
+ * route and cache it, without giving out our chat id.
+ */
+export const sessionOf = (chatId: string) => createHash("sha256").update(`prefill-session:${chatId}`).digest("hex").slice(0, 32);
+
 /** Loads a user's model for one run and decrypts its key. */
 export function ownModels(db: Db, key: Buffer, allowPrivate: boolean): NonNullable<RunnerDeps["ownModel"]> {
-	return async ({ userId, modelKey, reasoning }) => {
-		const id = parseOwnModelKey(modelKey);
-		const row = id ? await getUserModelSecret(db, userId, id) : null;
-		if (!row) throw new Error("The model this message used was removed. Pick another and send it again.");
+	return async ({ userId, chatId, modelKey, reasoning }) => {
+		const own = parseOwnModelKey(modelKey);
+		const row = own ? await getConnectionSecret(db, userId, own.connectionId) : null;
+		if (!own || !row) throw new Error("The model this message used was removed. Pick another and send it again.");
 		const apiKey = decryptModelKey(key, row, row.keyEncrypted);
 		if (row.baseUrl) await checkBaseUrl(row.baseUrl, { allowPrivate });
-		const { price } = row;
-		const { inputs } = await lookupModel(row.provider, row.modelId);
+		// What the key listed for this model when the connection was saved or updated.
+		const listed = row.models.find((model) => model.id === own.modelId);
+		const price = listed?.price ?? null;
+		const config = { provider: row.provider, modelId: own.modelId, apiKey, baseUrl: row.baseUrl };
 		return {
-			inputs: ownInputs(row.provider, row.modelId, inputs, row.readsImages),
+			inputs: ownInputs(row.provider, own.modelId, listed?.inputs ?? null, row.readsImages),
 			apiKey,
-			model: createUserModel({ ...row, apiKey }, { allowPrivate }),
-			settings: callSettings(row.provider, reasoning, row.maxOutputTokens),
+			model: createUserModel(config, { allowPrivate, session: sessionOf(chatId) }),
+			settings: callSettings(row.provider, reasoning, listed?.maxOutputTokens, listed?.thinking ?? null),
 			cost: ({ usage }) =>
 				price
 					? priceUsage(price, {
@@ -45,7 +53,7 @@ export function ownModels(db: Db, key: Buffer, allowPrivate: boolean): NonNullab
 						})
 					: 0,
 			maxTokens: row.maxRunTokens ?? undefined,
-			contextTokens: row.contextTokens ?? undefined,
+			contextTokens: listed?.contextTokens ?? undefined,
 			explain: (error) => explainModelError(error, apiKey),
 		};
 	};

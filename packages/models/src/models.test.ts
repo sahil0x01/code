@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { lookupModel, priceUsage, suggestModels } from "./catalog";
 import { checkModel } from "./check";
-import { callSettings, createUserModel, type ModelConfig } from "./model";
+import { CLIENT_NAME, callSettings, createUserModel, type ModelConfig, openCodeHeaders } from "./model";
 import { PROVIDERS, parseOwnModelKey } from "./providers";
 
 const KEY = "sk-test-secret-123456";
@@ -125,6 +125,21 @@ describe("checkModel errors", () => {
 		expect(JSON.stringify(await failing(400, `no such thing for ${KEY}`))).not.toContain(KEY);
 	});
 
+	it("names itself and sends a session id to OpenCode only", async () => {
+		const reply = { ...replies.chat, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "hi" } }] };
+		const go = server(reply);
+		const goConfig = { ...config("openai-compatible"), baseUrl: "https://opencode.ai/inference/go/openai/v1" };
+		await checkModel(goConfig, { fetch: go.fetcher });
+		expect(go.seen[0]?.headers.get("user-agent")?.startsWith(`${CLIENT_NAME} `)).toBe(true);
+		expect(go.seen[0]?.headers.get("x-opencode-session")).toMatch(/^[0-9a-f-]{36}$/);
+
+		const other = server(reply);
+		await checkModel(config("openai-compatible"), { fetch: other.fetcher });
+		expect(other.seen[0]?.headers.get("x-opencode-session")).toBeNull();
+		expect(openCodeHeaders("https://evil.example/opencode.ai/v1", "s")).toBeUndefined();
+		expect(openCodeHeaders("https://opencode.ai.evil.example/v1", "s")).toBeUndefined();
+	});
+
 	it("refuses a model that cannot use tools", async () => {
 		const reply = { ...replies.chat, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "hi" } }] };
 		const result = await checkModel(config("openai-compatible"), { fetch: server(reply).fetcher });
@@ -144,10 +159,11 @@ describe("catalog", () => {
 	it("finds prices, suggests only tool models, and assumes nothing about own addresses", async () => {
 		expect(await lookupModel("anthropic", "good", fetcher)).toEqual({
 			contextTokens: 200_000, maxOutputTokens: null, inputs: null, price: { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
+			thinking: null,
 		});
 		expect(await suggestModels("anthropic", fetcher)).toEqual(["good"]);
-		expect(await lookupModel("openai-compatible", "good", fetcher)).toEqual({ contextTokens: null, maxOutputTokens: null, price: null, inputs: null });
-		expect(await lookupModel("anthropic", "__proto__", fetcher)).toEqual({ contextTokens: null, maxOutputTokens: null, price: null, inputs: null });
+		expect(await lookupModel("openai-compatible", "good", fetcher)).toEqual({ contextTokens: null, maxOutputTokens: null, price: null, inputs: null, thinking: null });
+		expect(await lookupModel("anthropic", "__proto__", fetcher)).toEqual({ contextTokens: null, maxOutputTokens: null, price: null, inputs: null, thinking: null });
 	});
 
 	it("prices cached and uncached tokens apart", () => {
@@ -160,7 +176,10 @@ describe("catalog", () => {
 
 describe("parseOwnModelKey", () => {
 	it("accepts only a well formed name", () => {
-		expect(parseOwnModelKey("own:3f2b8c1e-1111-4222-8333-123456789abc")).toBe("3f2b8c1e-1111-4222-8333-123456789abc");
+		expect(parseOwnModelKey("own:3f2b8c1e-1111-4222-8333-123456789abc:glm-5")).toEqual({
+			connectionId: "3f2b8c1e-1111-4222-8333-123456789abc",
+			modelId: "glm-5",
+		});
 		expect(parseOwnModelKey("own:nope")).toBeNull();
 		expect(parseOwnModelKey("deepseek-flash")).toBeNull();
 	});

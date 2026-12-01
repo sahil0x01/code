@@ -41,7 +41,7 @@ export function RenameChatField({ chatId, title, onDone }: { chatId: string; tit
 				maxLength={MAX_TITLE_LENGTH}
 				aria-label="Chat name"
 				autoComplete="off"
-				className="w-full min-w-0 bg-background px-1 py-0.5 text-sm outline-2 outline-ink outline-dashed"
+				className="w-full min-w-0 bg-background px-1 py-0.5 text-sm outline-2 outline-focus outline-solid"
 			/>
 			{error && (
 				<p role="alert" className="text-xs text-red">

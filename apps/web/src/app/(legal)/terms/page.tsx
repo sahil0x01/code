@@ -88,7 +88,8 @@ export default function TermsPage() {
 				</li>
 				<li>
 					Runs and connection tests that use your key send your messages, and the
-					code and command output the agent reads, to that provider. Its terms
+					code and command output the agent reads, to that provider. Saving or
+					updating a key also asks the provider which models it can use. Its terms
 					and privacy rules apply, and it bills you directly.
 				</li>
 				<li>
