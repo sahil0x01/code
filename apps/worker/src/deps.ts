@@ -68,7 +68,7 @@ export function getDeps(): Promise<RunnerDeps> {
 			...(store && {
 				recorder: {
 					uploadUrl: (key: string) => store.uploadUrl(key),
-					...(env.APP_URL && { linkPullRequest: createRecordingLinker(mint, env.APP_URL) }),
+					linkPullRequest: createRecordingLinker(mint, env.APP_URL),
 				},
 			}),
 			db,

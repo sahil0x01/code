@@ -101,13 +101,13 @@ describe("recording deletion", () => {
 	});
 
 	it("expires only videos older than the retention period", async () => {
-		const old = await recorded(31);
-		const recent = await recorded(29);
+		const old = await recorded(8);
+		const recent = await recorded(6);
 
 		expect(await expireRecordings(db)).toBeGreaterThanOrEqual(1);
 
 		const [expired] = await db.select().from(run).where(eq(run.id, old.runId));
-		expect(expired?.recording).toMatchObject({ status: "skipped", message: expect.stringContaining("30 days") });
+		expect(expired?.recording).toMatchObject({ status: "skipped", message: expect.stringContaining("7 days") });
 		const [kept] = await db.select().from(run).where(eq(run.id, recent.runId));
 		expect(kept?.recording?.status).toBe("recorded");
 		expect(await queued(old.key, recent.key)).toEqual([old.key]);

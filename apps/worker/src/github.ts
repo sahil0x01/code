@@ -106,15 +106,106 @@ export function createPullRequestOpener(mint: Mint, fetcher: typeof fetch = fetc
 
 const SECTION = /\n*<!-- prefill-recording -->[\s\S]*?<!-- \/prefill-recording -->/;
 
+export type ProofLinks = {
+	passed: boolean;
+	/** Where the video and screenshots live, when they were saved in the repository. */
+	video?: string;
+	shots?: { label: string; url: string }[];
+	/** The app's own page for the video, used when nothing could be saved in the repository. */
+	appLink?: string;
+};
+
+const altText = (label: string) => label.replaceAll(/[[\]]/g, "").replaceAll(/\s+/g, " ").trim() || "Screenshot";
+
 /** Replaces only the recording section of a PR description, leaving the rest as written. */
-export function withRecordingSection(body: string, link: string, passed: boolean) {
-	const section = `<!-- prefill-recording -->\n### Proof\n[See the latest video and screenshots](${link}) (${
-		passed ? "the script's checks passed" : "the script's checks failed"
-	}; sign-in required, kept for 30 days).\n<!-- /prefill-recording -->`;
+export function withRecordingSection(body: string, proof: ProofLinks) {
+	const checks = proof.passed ? "The script's checks passed." : "The script's checks failed.";
+	const lines = [checks];
+	for (const shot of proof.shots ?? []) lines.push(`![${altText(shot.label)}](${shot.url})`);
+	if (proof.video) lines.push(`[Watch the video](${proof.video})`);
+	else if (proof.appLink) {
+		lines.push(`[See the latest video and screenshots](${proof.appLink}) (sign-in required, kept for 7 days).`);
+	}
+	const section = `<!-- prefill-recording -->\n### Proof\n${lines.join("\n\n")}\n<!-- /prefill-recording -->`;
 	return `${body.replace(SECTION, "").trimEnd()}\n\n${section}`.trim();
 }
 
-export function createRecordingLinker(mint: Mint, appUrl: string, fetcher: typeof fetch = fetch) {
+export type ProofFiles = {
+	video: Uint8Array;
+	shots: { bytes: Uint8Array; label: string }[];
+};
+
+// A branch of its own, with no history shared with the code, so nothing is merged by accident.
+const PROOF_BRANCH = "prefill-proof";
+
+/** Saves the files on the proof branch and returns where each one can be seen. */
+async function saveProof(
+	token: string,
+	repository: string,
+	number: number,
+	files: ProofFiles,
+	fetcher: typeof fetch,
+) {
+	const git = `/repos/${repository}/git`;
+	const ref = `${git}/ref/heads/${PROOF_BRANCH}`;
+	const tip = await call(token, ref, {}, fetcher)
+		.then((data) => (data as unknown as { object: { sha: string } }).object.sha)
+		.catch((error) => {
+			if (error instanceof GitHubError && error.status === 404) return null;
+			throw error;
+		});
+	const baseTree = tip
+		? ((await call(token, `${git}/commits/${tip}`, {}, fetcher)) as unknown as { tree: { sha: string } }).tree.sha
+		: undefined;
+
+	const entries = [
+		{ path: `pr-${number}/video.webm`, bytes: files.video },
+		...files.shots.map((shot, index) => ({ path: `pr-${number}/shot-${index + 1}.png`, bytes: shot.bytes })),
+	];
+	const tree: { path: string; mode: "100644"; type: "blob"; sha: string }[] = [];
+	for (const entry of entries) {
+		const blob = (await call(
+			token,
+			`${git}/blobs`,
+			{ method: "POST", body: { content: Buffer.from(entry.bytes).toString("base64"), encoding: "base64" } },
+			fetcher,
+		)) as unknown as { sha: string };
+		tree.push({ path: entry.path, mode: "100644", type: "blob", sha: blob.sha });
+	}
+	const saved = (await call(
+		token,
+		`${git}/trees`,
+		{ method: "POST", body: { tree, ...(baseTree && { base_tree: baseTree }) } },
+		fetcher,
+	)) as unknown as { sha: string };
+	const commit = (await call(
+		token,
+		`${git}/commits`,
+		{
+			method: "POST",
+			body: { message: `Proof for pull request #${number}`, tree: saved.sha, parents: tip ? [tip] : [] },
+		},
+		fetcher,
+	)) as unknown as { sha: string };
+	if (tip) {
+		await call(token, `${git}/refs/heads/${PROOF_BRANCH}`, { method: "PATCH", body: { sha: commit.sha } }, fetcher);
+	} else {
+		await call(
+			token,
+			`${git}/refs`,
+			{ method: "POST", body: { ref: `refs/heads/${PROOF_BRANCH}`, sha: commit.sha } },
+			fetcher,
+		);
+	}
+	// Tied to this commit, so a later run does not change what an older description shows.
+	const view = (path: string) => `https://github.com/${repository}/blob/${commit.sha}/${path}?raw=true`;
+	return {
+		video: view(`pr-${number}/video.webm`),
+		shots: files.shots.map((shot, index) => ({ label: shot.label, url: view(`pr-${number}/shot-${index + 1}.png`) })),
+	};
+}
+
+export function createRecordingLinker(mint: Mint, appUrl: string | undefined, fetcher: typeof fetch = fetch) {
 	return async (input: {
 		installationId: number;
 		repository: string;
@@ -122,15 +213,28 @@ export function createRecordingLinker(mint: Mint, appUrl: string, fetcher: typeo
 		chatId: string;
 		runId: string;
 		passed: boolean;
+		files?: ProofFiles;
 	}) => {
 		const token = await mint({ installationId: input.installationId, repository: input.repository });
 		const path = `/repos/${input.repository}/pulls/${input.number}`;
 		const pull = (await call(token, path, {}, fetcher)) as unknown as { body: string | null };
-		const link = new URL(`/api/chats/${input.chatId}/runs/${input.runId}/video`, appUrl).href;
+		const appLink = appUrl
+			? new URL(`/api/chats/${input.chatId}/runs/${input.runId}/video`, appUrl).href
+			: undefined;
+
+		let saved: Awaited<ReturnType<typeof saveProof>> | undefined;
+		if (input.files) {
+			try {
+				saved = await saveProof(token, input.repository, input.number, input.files, fetcher);
+			} catch (error) {
+				// The description still points at the app's copy while it lasts.
+				console.warn("could not save the proof in the repository", error instanceof Error ? error.message : error);
+			}
+		}
 		await call(
 			token,
 			path,
-			{ method: "PATCH", body: { body: withRecordingSection(pull.body ?? "", link, input.passed) } },
+			{ method: "PATCH", body: { body: withRecordingSection(pull.body ?? "", { passed: input.passed, appLink, ...saved }) } },
 			fetcher,
 		);
 	};
