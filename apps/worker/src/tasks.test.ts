@@ -78,8 +78,16 @@ describe("jobs through Graphile Worker", () => {
 			},
 		});
 		expect(seen).toEqual([{ runId }]);
-		const left = await db.execute(sql`select count(*)::int as n from graphile_worker.jobs where key = ${runJobKey(runId)}`);
-		expect(left.rows[0]).toEqual({ n: 0 });
+		// The finished job's row can lag the task on a busy shared database (seen once in CI),
+		// so wait briefly. A duplicate job that really stays still fails here.
+		await expect
+			.poll(
+				async () =>
+					(await db.execute(sql`select count(*)::int as n from graphile_worker.jobs where key = ${runJobKey(runId)}`))
+						.rows[0],
+				{ timeout: 2000, interval: 100 },
+			)
+			.toEqual({ n: 0 });
 	});
 
 	it("has a valid schedule", async () => {
