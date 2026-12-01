@@ -1,4 +1,4 @@
-import { getProjectForUser } from "@nullfuse/db";
+import { getProjectForUser } from "@prefill/db";
 import type { NextRequest } from "next/server";
 import { getInstallationOctokit, installationPermissions } from "@/lib/github-app";
 import { handleIssues } from "@/lib/issue-handler";

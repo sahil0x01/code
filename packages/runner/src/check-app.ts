@@ -1,5 +1,5 @@
-import { imageShelf, ToolError } from "@nullfuse/agent";
-import type { Sandbox } from "@nullfuse/sandbox";
+import { imageShelf, ToolError } from "@prefill/agent";
+import type { Sandbox } from "@prefill/sandbox";
 import { tool } from "ai";
 import { z } from "zod";
 import { parseResult, runHarness } from "./recording";

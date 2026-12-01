@@ -1,15 +1,15 @@
 import { randomBytes } from "node:crypto";
-import { type GitRemote, startGitRemote } from "@nullfuse/agent/testing";
-import { answer, toolCalls } from "@nullfuse/agent/testing";
-import { createChat, listRuns, listRunSteps, project, recordingDeletion, user } from "@nullfuse/db";
-import { connect, Fixtures } from "@nullfuse/db/testing";
+import { type GitRemote, startGitRemote } from "@prefill/agent/testing";
+import { answer, toolCalls } from "@prefill/agent/testing";
+import { createChat, listRuns, listRunSteps, project, recordingDeletion, user } from "@prefill/db";
+import { connect, Fixtures } from "@prefill/db/testing";
 import {
 	DockerDriver,
 	dockerAvailable,
 	ensureRecordingImage,
 	ensureSandboxImage,
 	type Sandbox,
-} from "@nullfuse/sandbox";
+} from "@prefill/sandbox";
 import { MockLanguageModelV4 } from "ai/test";
 import { eq, like } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -157,7 +157,7 @@ describe.skipIf(!hasDocker)("executeRun with a recording", () => {
 
 		const first = model.doGenerateCalls[0]?.prompt[0];
 		expect(first?.role === "system" && first.content).toContain(SCRIPT_PATH);
-		const files = (await remote.git(`ls-tree -r --name-only nullfuse/chat-${chatId.slice(0, 8)}`)).stdout;
+		const files = (await remote.git(`ls-tree -r --name-only prefill/chat-${chatId.slice(0, 8)}`)).stdout;
 		expect(files).toContain("server.js");
 		expect(files).not.toContain("app-output.log");
 		expect(files).not.toContain("script.mjs");
@@ -249,7 +249,7 @@ describe.skipIf(!hasDocker)("executeRun with a recording", () => {
 		]);
 		const first = model.doGenerateCalls[0]?.prompt[0];
 		expect(first?.role === "system" && first.content).toContain(COMMANDS_PATH);
-		const files = (await remote.git(`ls-tree -r --name-only nullfuse/chat-${chatId.slice(0, 8)}`)).stdout;
+		const files = (await remote.git(`ls-tree -r --name-only prefill/chat-${chatId.slice(0, 8)}`)).stdout;
 		expect(files).not.toContain("commands.json");
 	});
 

@@ -207,7 +207,7 @@ describe("DaytonaDriver create errors", () => {
 
 describe("isBuildingMessage", () => {
 	it("knows an image that is still being built from one that failed", () => {
-		expect(isBuildingMessage("Snapshot nullfuse-recording-454d1a45819e-2gb is building")).toBe(true);
+		expect(isBuildingMessage("Snapshot prefill-recording-454d1a45819e-2gb is building")).toBe(true);
 		expect(isBuildingMessage("Snapshot x is build_failed")).toBe(false);
 		expect(isBuildingMessage("Snapshot x was not found")).toBe(false);
 	});

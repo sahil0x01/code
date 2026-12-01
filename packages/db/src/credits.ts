@@ -1,6 +1,6 @@
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import type { Db } from "./index";
-import { type CreditKind, creditEntry, freeCreditClaim, run, user } from "./schema";
+import { account, type CreditKind, creditEntry, freeCreditClaim, freeCreditTopUp, run, user } from "./schema";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Conn = Db | Tx;
@@ -10,6 +10,12 @@ export const MICROS_PER_CREDIT = 10_000;
 export const MODEL_MARKUP = 1.2;
 // $0.30 an hour for the sandbox and the worker together, billed by the minute.
 export const RUNTIME_PER_MINUTE = 5_000;
+
+/**
+ * Free credits each month while we test. A spendable balance below this is brought back up
+ * to it once a month; unused credits do not add up.
+ */
+export const MONTHLY_FREE_CREDITS = 200;
 
 export const toCredits = (micros: number) => micros / MICROS_PER_CREDIT;
 export const fromCredits = (credits: number) => Math.round(credits * MICROS_PER_CREDIT);
@@ -124,13 +130,40 @@ export async function hasClaimedFreeCredits(db: Conn, githubId: number) {
 	return Boolean(row);
 }
 
+/** The first day of the month (UTC) that `at` falls in, as YYYY-MM-01. */
+export function monthOf(at: Date) {
+	return `${at.getUTCFullYear()}-${String(at.getUTCMonth() + 1).padStart(2, "0")}-01`;
+}
+
 /**
- * Free credits go to a GitHub account once, even if it deletes its account and signs up again.
- * With `monthlyLimit`, none are given once that many accounts got them this month (UTC).
+ * Brings the user's spendable credits up to `target`, once per GitHub account per month.
+ * Returns what was added (0 when they already had enough), or null when this month's
+ * top-up was already given.
+ */
+async function topUp(tx: Tx, input: { userId: string; githubId: number; target: number; at: Date; note: string }) {
+	const marked = await tx
+		.insert(freeCreditTopUp)
+		.values({ githubId: input.githubId, month: monthOf(input.at) })
+		.onConflictDoNothing()
+		.returning({ githubId: freeCreditTopUp.githubId });
+	if (marked.length === 0) return null;
+	await lockCredits(tx, input.userId);
+	const amount = Math.max(0, input.target - (await availableCredits(tx, input.userId)));
+	if (amount > 0) await addCredits(tx, { userId: input.userId, amount, kind: "free", note: input.note });
+	return amount;
+}
+
+const monthNote = (at: Date) =>
+	`Free credits for ${at.toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}`;
+
+/**
+ * The first free credits for a GitHub account: claims the account (once ever, even if it
+ * deletes its account and signs up again) and gives this month's top-up.
+ * With `monthlyLimit`, none are given once that many accounts were claimed this month (UTC).
  */
 export function grantFreeCredits(
 	db: Db,
-	input: { userId: string; githubId: number; amount: number; monthlyLimit?: number },
+	input: { userId: string; githubId: number; amount: number; monthlyLimit?: number; at?: Date },
 ) {
 	return db.transaction(async (tx) => {
 		if (input.monthlyLimit !== undefined) {
@@ -148,9 +181,45 @@ export function grantFreeCredits(
 			.onConflictDoNothing()
 			.returning({ githubId: freeCreditClaim.githubId });
 		if (claimed.length === 0) return false;
-		await addCredits(tx, { userId: input.userId, amount: input.amount, kind: "free", note: "Welcome credits" });
+		await topUp(tx, {
+			userId: input.userId,
+			githubId: input.githubId,
+			target: input.amount,
+			at: input.at ?? new Date(),
+			note: "Welcome credits",
+		});
 		return true;
 	});
+}
+
+/** This month's top-up for one claimed GitHub account. See `topUp`. */
+export function topUpFreeCredits(db: Db, input: { userId: string; githubId: number; target: number; at?: Date }) {
+	const at = input.at ?? new Date();
+	return db.transaction((tx) => topUp(tx, { ...input, at, note: monthNote(at) }));
+}
+
+/**
+ * This month's top-up for every user whose GitHub account has claimed free credits.
+ * Safe to run any number of times; returns how many users got credits.
+ */
+export async function topUpAllFreeCredits(db: Db, input: { target: number; at?: Date }) {
+	const at = input.at ?? new Date();
+	const rows = await db
+		.select({ userId: account.userId, githubId: freeCreditClaim.githubId })
+		.from(account)
+		.innerJoin(freeCreditClaim, sql`${freeCreditClaim.githubId}::text = ${account.accountId}`)
+		.where(
+			and(
+				eq(account.providerId, "github"),
+				sql`not exists (select 1 from ${freeCreditTopUp} where ${freeCreditTopUp.githubId} = ${freeCreditClaim.githubId} and ${freeCreditTopUp.month} = ${monthOf(at)})`,
+			),
+		);
+	let given = 0;
+	for (const row of rows) {
+		const amount = await topUpFreeCredits(db, { ...row, target: input.target, at });
+		if (amount) given++;
+	}
+	return given;
 }
 
 export function listCreditEntries(db: Db, userId: string, limit = 50) {

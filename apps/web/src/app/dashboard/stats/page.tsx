@@ -1,4 +1,4 @@
-import { getUserStats } from "@nullfuse/db";
+import { getUserStats } from "@prefill/db";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { DailyBars } from "@/components/stats/daily-bars";

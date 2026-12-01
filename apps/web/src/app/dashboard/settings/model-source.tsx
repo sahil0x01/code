@@ -1,6 +1,6 @@
 "use client";
 
-import type { ModelSource } from "@nullfuse/db";
+import type { ModelSource } from "@prefill/db";
 import { useActionState } from "react";
 import { chooseModelSource, type SourceState } from "@/actions/settings";
 import { Busy } from "@/components/ui/loading";

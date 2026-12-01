@@ -4,10 +4,11 @@ import {
 	githubIdOf,
 	hasClaimedFreeCredits,
 	listCreditEntries,
-} from "@nullfuse/db";
+} from "@prefill/db";
 import Link from "next/link";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { formatCredits } from "@/lib/format";
+import { freeCredits } from "@/lib/pricing";
 import { site } from "@/lib/site";
 import { db } from "@/server/db";
 import { requireSession } from "@/server/session";
@@ -15,7 +16,7 @@ import { SettingsSection } from "../settings/section";
 
 export const metadata = { title: "Credits" };
 
-const KIND = { free: "Welcome credits", grant: "Credits added", run: "Run" } as const;
+const KIND = { free: "Free credits", grant: "Credits added", run: "Run" } as const;
 
 export default async function CreditsPage() {
 	const { user } = await requireSession();
@@ -40,8 +41,8 @@ export default async function CreditsPage() {
 				)}
 				{available <= 0 && welcomed && (
 					<p role="alert" className="text-sm text-red">
-						You are out of credits, so new runs will not start. Paying is not open yet; ask us for more at{" "}
-						{site.contactEmail}.
+						You are out of credits, so new runs will not start. While we test, free credits are topped up to{" "}
+						{freeCredits} on the 1st of each month (UTC). Paying is not open yet; ask us for more at {site.contactEmail}.
 					</p>
 				)}
 				{available <= 0 && !welcomed && (

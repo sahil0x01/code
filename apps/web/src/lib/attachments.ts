@@ -1,4 +1,4 @@
-import { detectMediaType, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from "@nullfuse/models/media";
+import { detectMediaType, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from "@prefill/models/media";
 
 export const ATTACHMENT_LIMITS = `Up to ${MAX_ATTACHMENTS} files, ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB together.`;
 

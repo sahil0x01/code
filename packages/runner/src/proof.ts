@@ -1,10 +1,10 @@
-import type { AgentStep } from "@nullfuse/agent";
-import { shellQuote } from "@nullfuse/agent";
-import { readText, type Sandbox } from "@nullfuse/sandbox";
+import type { AgentStep } from "@prefill/agent";
+import { shellQuote } from "@prefill/agent";
+import { readText, type Sandbox } from "@prefill/sandbox";
 import { type Recording, recordChange, recordPage, SCRIPT_PATH } from "./recording";
 
 /** Where the agent may list commands that show its work. Outside the workspace, so never committed. */
-export const COMMANDS_PATH = "/tmp/nullfuse-record/commands.json";
+export const COMMANDS_PATH = "/tmp/prefill-record/commands.json";
 
 const MAX_COMMANDS = 6;
 const MAX_COMMAND_CHARS = 500;

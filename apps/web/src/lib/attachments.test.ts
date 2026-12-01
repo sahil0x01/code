@@ -1,4 +1,4 @@
-import { accepts, detectMediaType, MAX_ATTACHMENT_BYTES, ownInputs } from "@nullfuse/models/media";
+import { accepts, detectMediaType, MAX_ATTACHMENT_BYTES, ownInputs } from "@prefill/models/media";
 import { describe, expect, it } from "vitest";
 import { attachmentResponse } from "./attachment-response";
 import { readAttachments } from "./attachments";

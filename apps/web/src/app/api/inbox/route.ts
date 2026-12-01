@@ -1,4 +1,4 @@
-import { getInbox, getPreferences } from "@nullfuse/db";
+import { getInbox, getPreferences } from "@prefill/db";
 import { db } from "@/server/db";
 import { getSession } from "@/server/session";
 

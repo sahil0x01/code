@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { promisify } from "node:util";
-import { workingBranchFor } from "@nullfuse/agent";
-import { answer, asStream, type GitRemote, startGitRemote, toolCalls } from "@nullfuse/agent/testing";
+import { workingBranchFor } from "@prefill/agent";
+import { answer, asStream, type GitRemote, startGitRemote, toolCalls } from "@prefill/agent/testing";
 import {
 	addMessage,
 	chat,
@@ -21,8 +21,8 @@ import {
 	sweepStaleRuns,
 	creditBalance,
 	creditEntry,
-} from "@nullfuse/db";
-import { connect, Fixtures } from "@nullfuse/db/testing";
+} from "@prefill/db";
+import { connect, Fixtures } from "@prefill/db/testing";
 import {
 	type CreateSandboxOptions,
 	DockerDriver,
@@ -33,8 +33,8 @@ import {
 	type Sandbox,
 	SandboxCapacityError,
 	type SandboxDriver,
-} from "@nullfuse/sandbox";
-import { decryptEnvValue, encryptEnvValue } from "@nullfuse/secrets";
+} from "@prefill/sandbox";
+import { decryptEnvValue, encryptEnvValue } from "@prefill/secrets";
 import type { LanguageModel } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { eq } from "drizzle-orm";

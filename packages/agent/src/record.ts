@@ -1,6 +1,6 @@
 import type { AgentStep } from "./agent";
 
-// Same shape as `StepRecord` in @nullfuse/db, which this package does not import.
+// Same shape as `StepRecord` in @prefill/db, which this package does not import.
 export type StepRecord = {
 	stepIndex: number;
 	finishReason: string;

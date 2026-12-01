@@ -1,4 +1,4 @@
-import { DockerDriver, dockerAvailable, readText, type Sandbox } from "@nullfuse/sandbox";
+import { DockerDriver, dockerAvailable, readText, type Sandbox } from "@prefill/sandbox";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ToolError } from "./errors";
 import { readProjectRules } from "./rules";

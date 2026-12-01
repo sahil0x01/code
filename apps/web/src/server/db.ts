@@ -1,5 +1,5 @@
 import "server-only";
-import { createDb, type Db } from "@nullfuse/db";
+import { createDb, type Db } from "@prefill/db";
 import { env } from "@/env";
 
 const globalForDb = globalThis as unknown as { db?: Db };

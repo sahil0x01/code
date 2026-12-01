@@ -1,6 +1,6 @@
-import { foldersAbove, shellQuote, type Skill } from "@nullfuse/agent";
-import { parseMentions, parseMessage } from "@nullfuse/agent/commands";
-import type { Sandbox } from "@nullfuse/sandbox";
+import { foldersAbove, shellQuote, type Skill } from "@prefill/agent";
+import { parseMentions, parseMessage } from "@prefill/agent/commands";
+import type { Sandbox } from "@prefill/sandbox";
 
 const MAX_FILE_CHARS = 20_000;
 const MAX_TOTAL_CHARS = 60_000;

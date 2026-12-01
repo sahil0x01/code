@@ -1,4 +1,4 @@
-import { listInstallations, listProjects } from "@nullfuse/db";
+import { listInstallations, listProjects } from "@prefill/db";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";

@@ -1,7 +1,7 @@
-import { createPlatformModel, parallelWeb, withFallback } from "@nullfuse/agent";
-import { createDb } from "@nullfuse/db";
-import { TEXT_ONLY } from "@nullfuse/models/media";
-import type { RunnerDeps } from "@nullfuse/runner";
+import { createPlatformModel, parallelWeb, withFallback } from "@prefill/agent";
+import { createDb } from "@prefill/db";
+import { TEXT_ONLY } from "@prefill/models/media";
+import type { RunnerDeps } from "@prefill/runner";
 import {
 	Agent37Driver,
 	agent37Templates,
@@ -11,9 +11,9 @@ import {
 	ensureDaytonaSnapshot,
 	ensureRecordingImage,
 	ensureSandboxImage,
-} from "@nullfuse/sandbox";
-import { decryptEnvValue, parseEncryptionKey } from "@nullfuse/secrets";
-import { createR2Store, r2ConfigFrom } from "@nullfuse/storage";
+} from "@prefill/sandbox";
+import { decryptEnvValue, parseEncryptionKey } from "@prefill/secrets";
+import { createR2Store, r2ConfigFrom } from "@prefill/storage";
 import { loadEnv } from "./env";
 import { createPullRequestOpener, createRecordingLinker, createTokenMinter } from "./github";
 import { ownModels, platformModelId } from "./models";

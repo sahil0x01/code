@@ -7,7 +7,7 @@ import {
 	type ExecResult,
 	readText,
 	type Sandbox,
-} from "@nullfuse/sandbox";
+} from "@prefill/sandbox";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
 	changedFiles,
@@ -64,7 +64,7 @@ describe("how git is called", () => {
 	const spec: WorkspaceSpec = {
 		repoUrl: "https://github.com/acme/app.git",
 		baseBranch: "main",
-		workingBranch: "nullfuse/chat-12345678",
+		workingBranch: "prefill/chat-12345678",
 		author,
 		token,
 	};
@@ -132,7 +132,7 @@ describe("how git is called", () => {
 	});
 
 	it("names a chat's branch from its id", () => {
-		expect(workingBranchFor("0e1d2c3b-aaaa-bbbb-cccc-ddddeeeeffff")).toBe("nullfuse/chat-0e1d2c3b");
+		expect(workingBranchFor("0e1d2c3b-aaaa-bbbb-cccc-ddddeeeeffff")).toBe("prefill/chat-0e1d2c3b");
 	});
 });
 
@@ -186,7 +186,7 @@ describe.skipIf(!hasDocker)("workspace in a real sandbox", () => {
 	const specFor = (): WorkspaceSpec => ({
 		repoUrl: remote.url,
 		baseBranch: "main",
-		workingBranch: `nullfuse/test-${randomUUID().slice(0, 8)}`,
+		workingBranch: `prefill/test-${randomUUID().slice(0, 8)}`,
 		author,
 	});
 

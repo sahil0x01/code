@@ -1,7 +1,7 @@
 "use server";
 
-import { addUserModel, deleteUserModel, getUserModelSecret, markUserModelTested } from "@nullfuse/db";
-import { checkBaseUrl, checkModel, isProviderId, lookupModel, UnsafeUrlError } from "@nullfuse/models";
+import { addUserModel, deleteUserModel, getUserModelSecret, markUserModelTested } from "@prefill/db";
+import { checkBaseUrl, checkModel, isProviderId, lookupModel, UnsafeUrlError } from "@prefill/models";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { env } from "@/env";

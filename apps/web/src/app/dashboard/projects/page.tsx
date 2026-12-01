@@ -1,4 +1,4 @@
-import { listInstallations, listProjectSummaries } from "@nullfuse/db";
+import { listInstallations, listProjectSummaries } from "@prefill/db";
 import Link from "next/link";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";

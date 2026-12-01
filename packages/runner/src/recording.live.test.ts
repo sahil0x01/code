@@ -1,5 +1,5 @@
-import { DaytonaDriver, ensureDaytonaRecordingSnapshot, type Sandbox } from "@nullfuse/sandbox";
-import { createR2Store, r2ConfigFrom } from "@nullfuse/storage";
+import { DaytonaDriver, ensureDaytonaRecordingSnapshot, type Sandbox } from "@prefill/sandbox";
+import { createR2Store, r2ConfigFrom } from "@prefill/storage";
 import { afterAll, describe, expect, it } from "vitest";
 import { recordChange, uploadFile } from "./recording";
 

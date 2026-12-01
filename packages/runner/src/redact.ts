@@ -1,4 +1,4 @@
-import type { StepRecord } from "@nullfuse/agent";
+import type { StepRecord } from "@prefill/agent";
 
 // A shorter value would also match ordinary text and corrupt it.
 const MIN_SECRET_LENGTH = 4;

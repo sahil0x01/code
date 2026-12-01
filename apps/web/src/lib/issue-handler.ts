@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { type Issue, issueMessage, type IssueSummary } from "./issue";
-import { errorStatus } from "@nullfuse/pulls";
+import { errorStatus } from "@prefill/pulls";
 
 type Project = { fullName: string; installationId: number | null };
 

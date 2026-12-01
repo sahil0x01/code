@@ -1,4 +1,4 @@
-import { exportAccountData } from "@nullfuse/db";
+import { exportAccountData } from "@prefill/db";
 import { db } from "@/server/db";
 import { getSession } from "@/server/session";
 

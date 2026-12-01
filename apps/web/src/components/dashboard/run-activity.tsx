@@ -1,7 +1,7 @@
 "use client";
 
-import { WEB_TOOLS, webSources } from "@nullfuse/agent/web-format";
-import type { ActivityCall, ActivityResult, ActivityStep } from "@nullfuse/db";
+import { WEB_TOOLS, webSources } from "@prefill/agent/web-format";
+import type { ActivityCall, ActivityResult, ActivityStep } from "@prefill/db";
 import { Fragment, type ReactNode, useEffect, useRef } from "react";
 import { Disclosure } from "@/components/ui/disclosure";
 import { formatTokens } from "@/lib/format";

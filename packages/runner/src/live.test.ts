@@ -1,4 +1,4 @@
-import type { RunLive } from "@nullfuse/db";
+import type { RunLive } from "@prefill/db";
 import { describe, expect, it } from "vitest";
 import { liveWriter } from "./live";
 import { redactor } from "./redact";

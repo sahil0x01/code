@@ -1,4 +1,4 @@
-import { DockerDriver, dockerAvailable, readText, type Sandbox, SandboxError } from "@nullfuse/sandbox";
+import { DockerDriver, dockerAvailable, readText, type Sandbox, SandboxError } from "@prefill/sandbox";
 import type { ModelMessage } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

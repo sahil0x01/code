@@ -1,4 +1,4 @@
-const DEFAULT_URL = "postgres://nullfuse:nullfuse@localhost:5432/nullfuse_test";
+const DEFAULT_URL = "postgres://prefill:prefill@localhost:5432/prefill_test";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 

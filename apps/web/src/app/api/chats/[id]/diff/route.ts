@@ -1,4 +1,4 @@
-import { getChatForUser } from "@nullfuse/db";
+import { getChatForUser } from "@prefill/db";
 import type { NextRequest } from "next/server";
 import { handleDiff } from "@/lib/diff-handler";
 import { loadDiff } from "@/lib/diff-source";

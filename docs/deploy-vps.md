@@ -54,7 +54,7 @@ cp .env.production.example .env.production && chmod 600 .env.production
 
 - `NEXT_PUBLIC_APP_URL=https://code.prefill.here`, `SITE_ADDRESS=code.prefill.here`
 - Database: `COMPOSE_PROFILES=db`, a new `POSTGRES_PASSWORD` (`openssl rand -hex 24`) and
-  `DATABASE_URL=postgres://nullfuse:<that password>@postgres:5432/nullfuse`. The password is set when
+  `DATABASE_URL=postgres://prefill:<that password>@postgres:5432/prefill`. The password is set when
   the database is first created; changing it later needs `ALTER USER` as well.
 - `BETTER_AUTH_SECRET` and `ENV_ENCRYPTION_KEY`: new values, `openssl rand -base64 32` each.
   `ENV_ENCRYPTION_KEY` must be the same value the worker gets, and must never change once there is data.
@@ -141,6 +141,10 @@ last saved commit.
 - GitHub App webhook: `https://code.prefill.here/api/webhooks/github`, with the same secret as
   `GITHUB_APP_WEBHOOK_SECRET`. Setup URL: `https://code.prefill.here/dashboard/projects`.
 
+## Error tracking
+
+Optional: crashes reported to our own Bugsink on this server. Setup in [error-tracking.md](error-tracking.md).
+
 ## Database and backups
 
 Postgres runs in the `postgres` container, keeps its data in the `pgdata` volume and publishes no
@@ -168,7 +172,7 @@ To restore over the live database, stop the app and worker first:
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env.production stop app worker
 docker compose -f docker-compose.prod.yml --env-file .env.production exec -T postgres \
-  pg_restore -U nullfuse -d nullfuse --clean --if-exists --single-transaction < /root/backups/<file>.dump
+  pg_restore -U prefill -d prefill --clean --if-exists --single-transaction < /root/backups/<file>.dump
 docker compose -f docker-compose.prod.yml --env-file .env.production start app worker
 ```
 

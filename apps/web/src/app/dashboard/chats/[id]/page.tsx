@@ -7,9 +7,9 @@ import {
 	listRuns,
 	getModelSource,
 	listUserModels,
-} from "@nullfuse/db";
-import { isImage } from "@nullfuse/models/media";
-import { isOwnModelKey, ownModelKey } from "@nullfuse/models/providers";
+} from "@prefill/db";
+import { isImage } from "@prefill/models/media";
+import { isOwnModelKey, ownModelKey } from "@prefill/models/providers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";

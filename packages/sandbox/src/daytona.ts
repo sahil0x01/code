@@ -78,7 +78,7 @@ class DaytonaSandbox implements Sandbox {
 			if (!ENV_NAME.test(name)) throw new SandboxError(`Invalid environment variable name: ${name}`);
 		}
 		const tag = randomBytes(8).toString("hex");
-		const errFile = `/tmp/.nf-err-${tag}`;
+		const errFile = `/tmp/.pf-err-${tag}`;
 		const marker = `__NF_${tag}__`;
 		const stdin = options.input === undefined ? "" : ` < ${quote(await this.stageInput(options.input, tag))}`;
 		const script = [
@@ -141,7 +141,7 @@ class DaytonaSandbox implements Sandbox {
 	}
 
 	private async stageInput(input: string | Uint8Array, tag: string) {
-		const file = `/tmp/.nf-in-${tag}`;
+		const file = `/tmp/.pf-in-${tag}`;
 		await this.box.fs.uploadFile(Buffer.from(input), file);
 		return file;
 	}
@@ -200,7 +200,7 @@ export class DaytonaDriver implements SandboxDriver {
 				...(options.network === "none"
 					? { networkBlockAll: true }
 					: options.allowedDomains && { domainAllowList: options.allowedDomains.join(",") }),
-				labels: { app: "nullfuse" },
+				labels: { app: "prefill" },
 				// Removed as soon as it stops, so a crashed worker cannot leave one running up cost.
 				autoDeleteInterval: 0,
 			});
@@ -248,7 +248,7 @@ async function ensureSnapshot(
 }
 
 // Builds the snapshot from the same Dockerfile the Docker driver uses, unless it exists.
-export function ensureDaytonaSnapshot(apiKey: string, name = "nullfuse-sandbox") {
+export function ensureDaytonaSnapshot(apiKey: string, name = "prefill-sandbox") {
 	// The hash makes an edited Dockerfile build a new snapshot instead of reusing the old one.
 	const hash = sandboxImage().split(":")[1];
 	return ensureSnapshot(apiKey, `${name}-${hash}`, path.join(imageDir(), "Dockerfile"));

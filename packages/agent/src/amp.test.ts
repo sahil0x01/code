@@ -1,5 +1,5 @@
 import { MockLanguageModelV4 } from "ai/test";
-import type { Sandbox } from "@nullfuse/sandbox";
+import type { Sandbox } from "@prefill/sandbox";
 import { describe, expect, it } from "vitest";
 import { type AgentStep, runAgent } from "./agent";
 import { compactionThreshold, transcript } from "./compact";

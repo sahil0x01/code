@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { findImageDir } from "./image-dir";
 
-const root = mkdtempSync(path.join(tmpdir(), "nf-image-dir-"));
+const root = mkdtempSync(path.join(tmpdir(), "pf-image-dir-"));
 const images = path.join(root, "packages", "sandbox", "image");
 mkdirSync(images, { recursive: true });
 writeFileSync(path.join(images, "Dockerfile"), "FROM scratch\n");

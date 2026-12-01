@@ -6,7 +6,7 @@ import {
 	markChatMerged,
 	queueMergeFix,
 	takeMergesDue,
-} from "@nullfuse/db";
+} from "@prefill/db";
 import { MAX_MESSAGE_LENGTH } from "./limits";
 import { errorStatus, failureReport, loadPull, mergePull, type PullClient, splitRepo } from "./pr-source";
 

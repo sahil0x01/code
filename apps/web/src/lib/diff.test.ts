@@ -103,7 +103,7 @@ function client({
 const request: DiffRequest = {
 	fullName: "me/app",
 	baseBranch: "main",
-	workingBranch: "nullfuse/chat-1",
+	workingBranch: "prefill/chat-1",
 	pullNumber: null,
 };
 
@@ -154,7 +154,7 @@ describe("handleDiff", () => {
 	const chatId = "7d444840-9dc0-41d1-9c3a-5f0e8b1a2c3d";
 	const chat = {
 		baseBranch: "main",
-		workingBranch: "nullfuse/chat-1",
+		workingBranch: "prefill/chat-1",
 		pullRequestNumber: null,
 		projectName: "me/app",
 		installationId: 7,

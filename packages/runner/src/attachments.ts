@@ -1,11 +1,11 @@
 import { randomBytes } from "node:crypto";
-import type { RunContext } from "@nullfuse/db";
-import { accepts, type ModelInputs } from "@nullfuse/models/media";
-import type { Sandbox } from "@nullfuse/sandbox";
+import type { RunContext } from "@prefill/db";
+import { accepts, type ModelInputs } from "@prefill/models/media";
+import type { Sandbox } from "@prefill/sandbox";
 import type { ModelMessage } from "ai";
 
 // Outside the workspace, so a file someone sent is never committed.
-const FOLDER = "/tmp/nullfuse-attachments";
+const FOLDER = "/tmp/prefill-attachments";
 const MAX_INLINE_CHARS = 30_000;
 /** The most file bytes sent to the model in one request. The newest messages come first. */
 const MAX_SENT_BYTES = 12 * 1024 * 1024;

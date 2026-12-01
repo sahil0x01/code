@@ -1,5 +1,5 @@
 import "server-only";
-import { getDailyStats, getStatsTotals } from "@nullfuse/db";
+import { getDailyStats, getStatsTotals } from "@prefill/db";
 import { cacheLife } from "next/cache";
 import { db } from "@/server/db";
 

@@ -1,4 +1,4 @@
-import { DockerDriver, dockerAvailable, ensureRecordingImage, type Sandbox } from "@nullfuse/sandbox";
+import { DockerDriver, dockerAvailable, ensureRecordingImage, type Sandbox } from "@prefill/sandbox";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { recordChange } from "./recording";
 

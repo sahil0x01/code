@@ -1,5 +1,8 @@
 import { Faq } from "@/components/landing/faq";
+import { Feedback } from "@/components/landing/feedback";
 import { Footer } from "@/components/landing/footer";
+import { GoodToKnow } from "@/components/landing/good-to-know";
+import { FullRun } from "@/components/landing/full-run";
 import { Header } from "@/components/landing/header";
 import { Hero } from "@/components/landing/hero";
 import { HowItWorks } from "@/components/landing/how-it-works";
@@ -13,9 +16,12 @@ export default function Home() {
 			<Header />
 			<main>
 				<Hero />
+				<GoodToKnow />
+				<FullRun />
 				<HowItWorks />
 				<Pricing />
 				<OpenSource />
+				<Feedback />
 				<Faq />
 				<Waitlist />
 			</main>

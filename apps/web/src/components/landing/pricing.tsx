@@ -15,8 +15,8 @@ export function Pricing() {
 						Start free. See what every run costs.
 					</h2>
 					<p className="max-w-[52ch] text-lg leading-relaxed text-muted">
-						No subscription and no card. 1 credit is worth 1 cent. Buying
-						credits is not open yet.
+						No subscription and no card. 1 credit is worth 1 cent.{" "}
+						<strong className="highlight font-semibold text-foreground">Buying credits is not open yet.</strong>
 					</p>
 				</div>
 
@@ -24,8 +24,8 @@ export function Pricing() {
 					<li className="pixel flex flex-col gap-3 bg-accent p-6 text-accent-foreground [--drop:6px]">
 						<p className="font-mono text-xs uppercase">free</p>
 						<p className="text-4xl font-semibold tracking-tight">$0</p>
-						<p className="font-medium">{freeCredits} credits</p>
-						<p className="text-sm">One time, for each GitHub account.</p>
+						<p className="font-medium">{freeCredits} credits a month</p>
+						<p className="text-sm">While we test. Topped up on the 1st; unused credits do not add up.</p>
 					</li>
 
 					{costs.map((cost) => (
@@ -42,8 +42,8 @@ export function Pricing() {
 					<li>With your own model key, your provider bills the model and you pay us only for machine and web use.</li>
 					<li>Spend your credits however you like. Runs stop when none are left, and keep the work they saved.</li>
 					<li>
-						Free credits need a GitHub account that is at least 30 days old, and a limited number of accounts get
-						them each month.
+						With an invite, your free credits start when you first sign in. Once sign-up opens to everyone, new
+						accounts will need a GitHub account at least 30 days old, and a limited number will get them each month.
 					</li>
 				</ul>
 

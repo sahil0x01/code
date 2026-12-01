@@ -1,9 +1,9 @@
-import { DockerDriver, dockerAvailable, readText, type Sandbox } from "@nullfuse/sandbox";
+import { DockerDriver, dockerAvailable, readText, type Sandbox } from "@prefill/sandbox";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPlatformModel, runAgent } from "./index";
 
 // Runs a real model, so it is opt-in:
-//   VENICE_API_KEY=... pnpm --filter @nullfuse/agent test
+//   VENICE_API_KEY=... pnpm --filter @prefill/agent test
 const enabled = Boolean(process.env.VENICE_API_KEY) && (await dockerAvailable());
 
 describe.skipIf(!enabled)("runAgent with a real model", () => {

@@ -1,4 +1,4 @@
-import type { Sandbox } from "@nullfuse/sandbox";
+import type { Sandbox } from "@prefill/sandbox";
 import { describe, expect, it } from "vitest";
 import { estimateTokens, transcript } from "./compact";
 import { readTool } from "./tools/read";

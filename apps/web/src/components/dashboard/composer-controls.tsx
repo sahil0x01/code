@@ -1,4 +1,4 @@
-import { isOwnModelKey, ownModelKey } from "@nullfuse/models/providers";
+import { isOwnModelKey, ownModelKey } from "@prefill/models/providers";
 import type { ComponentProps } from "react";
 import { Spinner } from "@/components/ui/loading";
 import { PixelIcon, type IconName } from "@/components/ui/pixel-icon";

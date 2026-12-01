@@ -1,4 +1,4 @@
-import { COMMANDS } from "@nullfuse/agent/commands";
+import { COMMANDS } from "@prefill/agent/commands";
 
 export type Token = { kind: "command" | "file"; query: string; start: number };
 

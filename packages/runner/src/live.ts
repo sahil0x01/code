@@ -1,5 +1,5 @@
-import type { AgentDelta } from "@nullfuse/agent";
-import type { RunLive } from "@nullfuse/db";
+import type { AgentDelta } from "@prefill/agent";
+import type { RunLive } from "@prefill/db";
 
 const KEEP_CHARS = 4000;
 const DEFAULT_EVERY_MS = 400;

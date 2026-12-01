@@ -1,13 +1,13 @@
 "use server";
 
-import { addMessage, cancelMerge, getChatForUser, listRuns, markChatMerged } from "@nullfuse/db";
+import { addMessage, cancelMerge, getChatForUser, listRuns, markChatMerged } from "@prefill/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isModelId } from "@/lib/chat";
 import { listPullComments } from "@/lib/comment-source";
 import { commentsMessage } from "@/lib/comments";
 import { getInstallationOctokit } from "@/lib/github-app";
-import { mergePull } from "@nullfuse/pulls";
+import { mergePull } from "@prefill/pulls";
 import { db } from "@/server/db";
 import { enqueueRun } from "@/server/enqueue";
 import { startMergeFor } from "@/server/merge";

@@ -1,5 +1,5 @@
 {
-  "name": "@nullfuse/web",
+  "name": "@prefill/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -11,12 +11,13 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@nullfuse/agent": "workspace:*",
-    "@nullfuse/db": "workspace:*",
-    "@nullfuse/models": "workspace:*",
-    "@nullfuse/pulls": "workspace:*",
-    "@nullfuse/secrets": "workspace:*",
-    "@nullfuse/storage": "workspace:*",
+    "@prefill/agent": "workspace:*",
+    "@prefill/db": "workspace:*",
+    "@prefill/models": "workspace:*",
+    "@prefill/pulls": "workspace:*",
+    "@prefill/secrets": "workspace:*",
+    "@prefill/storage": "workspace:*",
+    "@sentry/nextjs": "11.21.0",
     "@t3-oss/env-nextjs": "^0.13.11",
     "better-auth": "^1.7.27",
     "next": "16.4.6",

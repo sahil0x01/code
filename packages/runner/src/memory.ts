@@ -1,4 +1,4 @@
-import type { EarlierRun } from "@nullfuse/db";
+import type { EarlierRun } from "@prefill/db";
 
 const MAX_CHARS = 8000;
 const MAX_ITEMS = 40;

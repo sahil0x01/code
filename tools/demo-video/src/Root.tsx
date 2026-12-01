@@ -1,15 +1,15 @@
 import { Composition } from "remotion";
-import { DURATION_IN_FRAMES, FPS, VerificationDemo } from "./VerificationDemo";
+import { FPS, LAUNCH_DURATION, LaunchVideo } from "./LaunchVideo";
 
 export const RemotionRoot = () => {
 	return (
 		<Composition
-			id="VerificationDemo"
-			component={VerificationDemo}
-			durationInFrames={DURATION_IN_FRAMES}
+			id="LaunchVideo"
+			component={LaunchVideo}
+			durationInFrames={LAUNCH_DURATION}
 			fps={FPS}
-			width={960}
-			height={540}
+			width={1920}
+			height={1080}
 		/>
 	);
 };

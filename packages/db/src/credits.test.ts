@@ -25,9 +25,12 @@ import {
 	listInvites,
 	listUsersWithCredits,
 	listWaitlist,
+	monthOf,
 	OUT_OF_CREDITS,
 	refundWeb,
 	revokeInvite,
+	topUpAllFreeCredits,
+	topUpFreeCredits,
 	run,
 	session,
 	settleRuns,
@@ -181,6 +184,66 @@ describe("credits", () => {
 		expect(await grantFreeCredits(db, { ...input, monthlyLimit: 1_000_000 })).toBe(true);
 		expect(await hasClaimedFreeCredits(db, githubId)).toBe(true);
 		expect(await creditBalance(db, userId)).toBe(2_000_000);
+	});
+
+	it("tops free credits up to the target once a month, without letting them add up", async () => {
+		const { userId, githubId } = await githubUser();
+		const march = new Date("2027-03-15T12:00:00Z");
+		const april = new Date("2027-04-01T00:00:00Z");
+		expect(await grantFreeCredits(db, { userId, githubId, amount: 2_000_000, at: march })).toBe(true);
+		expect(await creditBalance(db, userId)).toBe(2_000_000);
+		// The welcome grant was March's top-up.
+		expect(await topUpFreeCredits(db, { userId, githubId, target: 2_000_000, at: march })).toBeNull();
+
+		await addCredits(db, { userId, amount: -500_000, kind: "grant", note: "spent" });
+		expect(await topUpFreeCredits(db, { userId, githubId, target: 2_000_000, at: april })).toBe(500_000);
+		expect(await creditBalance(db, userId)).toBe(2_000_000);
+		expect(await topUpFreeCredits(db, { userId, githubId, target: 2_000_000, at: april })).toBeNull();
+
+		// Unused credits do not add up: a full balance gets nothing, but the month is used.
+		const may = new Date("2027-05-02T00:00:00Z");
+		expect(await topUpFreeCredits(db, { userId, githubId, target: 2_000_000, at: may })).toBe(0);
+		expect(await creditBalance(db, userId)).toBe(2_000_000);
+	});
+
+	it("counts what working runs have used when topping up", async () => {
+		const { userId, githubId } = await githubUser();
+		await addCredits(db, { userId, amount: 100_000, kind: "grant" });
+		const created = await chatFor(userId);
+		await claimRun(db, created.runId, { credits: true });
+		await addSandboxCost(db, created.runId, 0, 120_000);
+		// 2 minutes of machine time (10,000) are owed, so 1,910,000 brings it to 2,000,000 spendable.
+		expect(await topUpFreeCredits(db, { userId, githubId, target: 2_000_000, at: new Date("2027-06-10") })).toBe(1_910_000);
+		expect(await availableCredits(db, userId)).toBe(2_000_000);
+	});
+
+	it("does not give a month's top-up again to an account that signed up again", async () => {
+		const first = await githubUser();
+		const at = new Date("2027-07-05");
+		expect(await topUpFreeCredits(db, { ...first, target: 2_000_000, at })).toBe(2_000_000);
+		const again = await fixtures.user({ credits: 0 });
+		expect(await topUpFreeCredits(db, { userId: again, githubId: first.githubId, target: 2_000_000, at })).toBeNull();
+		expect(await creditBalance(db, again)).toBe(0);
+	});
+
+	it("tops up every claimed GitHub account once a month, and nobody else", async () => {
+		const claimed = await githubUser();
+		const unclaimed = await githubUser();
+		const at = new Date("2027-08-01T00:05:00Z");
+		expect(await grantFreeCredits(db, { ...claimed, amount: 2_000_000, at: new Date("2027-07-20") })).toBe(true);
+		await addCredits(db, { userId: claimed.userId, amount: -2_000_000, kind: "grant", note: "spent" });
+
+		await topUpAllFreeCredits(db, { target: 2_000_000, at });
+		expect(await creditBalance(db, claimed.userId)).toBe(2_000_000);
+		expect(await creditBalance(db, unclaimed.userId)).toBe(0);
+		// Running it again in the same month changes nothing.
+		await topUpAllFreeCredits(db, { target: 2_000_000, at });
+		expect(await creditBalance(db, claimed.userId)).toBe(2_000_000);
+	});
+
+	it("names the month in UTC", () => {
+		expect(monthOf(new Date("2027-01-31T23:59:59Z"))).toBe("2027-01-01");
+		expect(monthOf(new Date("2027-12-01T00:00:00Z"))).toBe("2027-12-01");
 	});
 
 	it("adds granted credits, and lists balances and entries", async () => {

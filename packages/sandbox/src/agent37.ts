@@ -19,7 +19,7 @@ const API = "https://api.agent37.com/v1";
 const EXEC_API = "https://sandbox.agent37.app/v1";
 const DEFAULT_WORKDIR = "/home/node/workspace";
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const LABEL = "nullfuse";
+const LABEL = "prefill";
 // The smallest shape on offer.
 const RESOURCES = { cpu: 2, memory: 4, disk: 4 };
 // A sleeping sandbox is billed for its disk only. This catches one whose worker died.
@@ -138,10 +138,10 @@ class Agent37Sandbox implements Sandbox {
 		if (options.signal?.aborted) return stopped(false);
 
 		const tag = randomBytes(8).toString("hex");
-		const pidFile = `/tmp/.nf-pid-${tag}`;
+		const pidFile = `/tmp/.pf-pid-${tag}`;
 		let stdin = "";
 		if (options.input !== undefined) {
-			const file = `/tmp/.nf-in-${tag}`;
+			const file = `/tmp/.pf-in-${tag}`;
 			await this.writeFile(file, options.input);
 			stdin = ` < ${file}`;
 		}
@@ -152,7 +152,7 @@ class Agent37Sandbox implements Sandbox {
 			`cd ${quote(options.cwd ?? this.workdir)} || exit 126`,
 			`setsid -w sh -c 'echo $$ > "$0"; exec sh -c "$1"' ${pidFile} ${quote(command)}${stdin}`,
 			"code=$?",
-			`rm -f ${pidFile} /tmp/.nf-in-${tag}`,
+			`rm -f ${pidFile} /tmp/.pf-in-${tag}`,
 			"exit $code",
 		].join("\n");
 
@@ -224,7 +224,7 @@ class Agent37Sandbox implements Sandbox {
 		const data = Buffer.from(content);
 		const action = `Writing ${requested}`;
 		// Collected beside the target first, so a failure never leaves half a file.
-		const part = quote(`/tmp/.nf-write-${randomBytes(8).toString("hex")}`);
+		const part = quote(`/tmp/.pf-write-${randomBytes(8).toString("hex")}`);
 		let at = 0;
 		do {
 			const chunk = data.subarray(at, at + WRITE_CHUNK_BYTES).toString("base64");

@@ -1,4 +1,4 @@
-import { type Db, listStalledQueued, sweepStaleRuns } from "@nullfuse/db";
+import { type Db, listStalledQueued, sweepStaleRuns } from "@prefill/db";
 
 export type Enqueue = (input: { runId: string; chatId: string; reason: "resume" | "stalled" }) => Promise<void>;
 

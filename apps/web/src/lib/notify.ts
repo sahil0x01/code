@@ -1,4 +1,4 @@
-import type { FinishedRun, Inbox, Preferences } from "@nullfuse/db";
+import type { FinishedRun, Inbox, Preferences } from "@prefill/db";
 
 export type InboxResponse = Inbox & { preferences: Preferences };
 

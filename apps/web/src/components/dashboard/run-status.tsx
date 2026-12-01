@@ -1,4 +1,4 @@
-import type { RunStatus } from "@nullfuse/db";
+import type { RunStatus } from "@prefill/db";
 
 const label: Record<RunStatus, string> = {
 	queued: "Queued",

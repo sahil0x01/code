@@ -1,5 +1,5 @@
 {
-  "name": "nullfuse-code",
+  "name": "prefill-code",
   "private": true,
   "license": "AGPL-3.0-only",
   "packageManager": "pnpm@12.21.0",
@@ -14,8 +14,8 @@
     "test": "turbo run test",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
-    "db:generate": "pnpm --filter @nullfuse/db db:generate",
-    "db:migrate": "pnpm --filter @nullfuse/db db:migrate"
+    "db:generate": "pnpm --filter @prefill/db db:generate",
+    "db:migrate": "pnpm --filter @prefill/db db:migrate"
   },
   "devDependencies": {
     "turbo": "^2.11.13"

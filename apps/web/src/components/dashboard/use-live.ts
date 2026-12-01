@@ -1,6 +1,6 @@
 "use client";
 
-import type { RunLive } from "@nullfuse/db";
+import type { RunLive } from "@prefill/db";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 

@@ -1,4 +1,4 @@
-import { isOwnModelKey, parseOwnModelKey } from "@nullfuse/models/providers";
+import { isOwnModelKey, parseOwnModelKey } from "@prefill/models/providers";
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "./index";
 import type { NewAttachment } from "./attachments";

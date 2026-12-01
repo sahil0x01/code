@@ -3,7 +3,7 @@ import { DaytonaDriver, ensureDaytonaSnapshot } from "./daytona";
 import type { Sandbox } from "./types";
 
 // Uses the real service (and costs a little), so it is opt-in:
-//   DAYTONA_API_KEY=... pnpm --filter @nullfuse/sandbox test
+//   DAYTONA_API_KEY=... pnpm --filter @prefill/sandbox test
 const apiKey = process.env.DAYTONA_API_KEY;
 
 describe.skipIf(!apiKey)("DaytonaDriver against the real service", () => {

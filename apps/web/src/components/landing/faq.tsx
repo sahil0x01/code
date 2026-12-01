@@ -1,4 +1,11 @@
+import { freeCredits } from "@/lib/pricing";
+
 const faqs = [
+	{
+		question: "How do the free credits work?",
+		answer:
+			`While we test, every account gets ${freeCredits} free credits a month. On the 1st of each month (UTC) your balance is topped up to ${freeCredits} again, so unused credits do not add up. They work with both of our models and with web use. DeepSeek Flash is the default: a typical coding task on it costs about 3 to 7 credits. The same task on DeepSeek V4 Pro costs about 12 to 30. There is nothing to pay for now.`,
+	},
 	{
 		question: "What happens to my code?",
 		answer:

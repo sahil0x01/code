@@ -22,7 +22,7 @@ function proxy(env: Record<string, string>) {
 
 describe("the git settings the app forces", () => {
 	it("use the sandbox's proxy over one the repository asks for", () => {
-		expect(proxy({ HTTPS_PROXY: "http://nf-egress:3128" })).toBe("http://nf-egress:3128");
+		expect(proxy({ HTTPS_PROXY: "http://pf-egress:3128" })).toBe("http://pf-egress:3128");
 	});
 
 	it("use no proxy when the sandbox has none, whatever the repository asks for", () => {

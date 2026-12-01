@@ -58,7 +58,7 @@ await rm(spec.outDir, { recursive: true, force: true });
 await mkdir(spec.outDir, { recursive: true });
 
 // Absolute, because this file is not inside the folder Playwright is installed in.
-const { chromium, expect } = await import("/opt/nullfuse/node_modules/@playwright/test/index.mjs");
+const { chromium, expect } = await import("/opt/prefill/node_modules/@playwright/test/index.mjs");
 
 let script;
 if (spec.script) {

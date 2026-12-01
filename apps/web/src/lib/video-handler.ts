@@ -1,4 +1,4 @@
-import type { RunRecording } from "@nullfuse/db";
+import type { RunRecording } from "@prefill/db";
 import { z } from "zod";
 
 export type VideoDeps = {

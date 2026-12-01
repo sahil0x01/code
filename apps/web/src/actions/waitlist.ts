@@ -1,12 +1,12 @@
 "use server";
 
 import { z } from "zod";
-import { waitlist } from "@nullfuse/db";
+import { waitlist } from "@prefill/db";
 import { db } from "@/server/db";
 
 export type WaitlistState =
 	| { status: "idle" }
-	| { status: "success" }
+	| { status: "success"; email: string | null }
 	| { status: "error"; message: string };
 
 const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
@@ -16,7 +16,7 @@ export async function joinWaitlist(
 	formData: FormData,
 ): Promise<WaitlistState> {
 	if (formData.get("website")) {
-		return { status: "success" };
+		return { status: "success", email: null };
 	}
 
 	const parsed = emailSchema.safeParse(formData.get("email"));
@@ -34,5 +34,5 @@ export async function joinWaitlist(
 		return { status: "error", message: "Something went wrong. Try again." };
 	}
 
-	return { status: "success" };
+	return { status: "success", email: parsed.data };
 }

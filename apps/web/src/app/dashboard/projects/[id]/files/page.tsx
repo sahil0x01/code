@@ -1,4 +1,4 @@
-import { getProjectForUser } from "@nullfuse/db";
+import { getProjectForUser } from "@prefill/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";

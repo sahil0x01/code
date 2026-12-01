@@ -1,4 +1,4 @@
-import type { Sandbox } from "@nullfuse/sandbox";
+import type { Sandbox } from "@prefill/sandbox";
 import { bashTool } from "./bash";
 import { editTool } from "./edit";
 import { createFileLock } from "./file-lock";

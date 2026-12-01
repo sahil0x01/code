@@ -1,5 +1,7 @@
 import {
 	addJob,
+	fromCredits,
+	MONTHLY_FREE_CREDITS,
 	deleteQueuedRecordings,
 	expireRecordings,
 	type JobPayloads,
@@ -10,11 +12,12 @@ import {
 	refreshRecentStats,
 	runJobKey,
 	settleRuns,
-} from "@nullfuse/db";
-import { type MergeDeps, runMerges } from "@nullfuse/pulls";
-import { type ExecuteResult, executeRun } from "@nullfuse/runner";
-import { destroyStaleAgent37 } from "@nullfuse/sandbox";
-import { createR2Store, r2ConfigFrom } from "@nullfuse/storage";
+	topUpAllFreeCredits,
+} from "@prefill/db";
+import { type MergeDeps, runMerges } from "@prefill/pulls";
+import { type ExecuteResult, executeRun } from "@prefill/runner";
+import { destroyStaleAgent37 } from "@prefill/sandbox";
+import { createR2Store, r2ConfigFrom } from "@prefill/storage";
 import type { Task, TaskList } from "graphile-worker";
 import { App } from "octokit";
 import { getDeps } from "./deps";
@@ -150,6 +153,13 @@ const refreshStatsTask: Task = async () => {
 	await refreshRecentStats(db);
 };
 
+// Daily, not only on the 1st: a top-up is given once a month whatever the time, and a missed tick is caught the next day.
+const freeCreditsTask: Task = async (_payload, helpers) => {
+	const { db } = await getDeps();
+	const given = await topUpAllFreeCredits(db, { target: fromCredits(MONTHLY_FREE_CREDITS) });
+	if (given > 0) helpers.logger.info(`monthly free credits: topped up ${given} users`);
+};
+
 export const runTasks: TaskList = { "run-agent": runAgentTask };
 
 export const upkeepTasks: TaskList = {
@@ -158,6 +168,7 @@ export const upkeepTasks: TaskList = {
 	"sweep-runs": sweepRunsTask,
 	"cleanup-recordings": cleanupTask,
 	"refresh-stats": refreshStatsTask,
+	"free-credits": freeCreditsTask,
 };
 
 // One attempt each: the next tick tries again. Ticks missed while the worker was down are skipped.
@@ -166,4 +177,5 @@ export const CRONTAB = [
 	"*/5 * * * * merge-pulls ?max=1",
 	"*/10 * * * * cleanup-recordings ?max=1",
 	"7 * * * * refresh-stats ?max=1",
+	"20 0 * * * free-credits ?max=1",
 ].join("\n");

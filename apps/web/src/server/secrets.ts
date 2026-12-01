@@ -5,7 +5,7 @@ import {
 	encryptModelKey as encryptModel,
 	encryptEnvValue as encrypt,
 	parseEncryptionKey,
-} from "@nullfuse/secrets";
+} from "@prefill/secrets";
 import { env } from "@/env";
 
 const key = parseEncryptionKey(env.ENV_ENCRYPTION_KEY);

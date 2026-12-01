@@ -2,7 +2,7 @@ import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { simulateReadableStream } from "ai";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import type { DockerDriver, Sandbox } from "@nullfuse/sandbox";
+import type { DockerDriver, Sandbox } from "@prefill/sandbox";
 
 const run = promisify(execFile);
 

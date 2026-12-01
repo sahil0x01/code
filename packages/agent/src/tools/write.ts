@@ -1,4 +1,4 @@
-import type { Sandbox } from "@nullfuse/sandbox";
+import type { Sandbox } from "@prefill/sandbox";
 import { tool } from "ai";
 import { z } from "zod";
 import { ToolError } from "../errors";

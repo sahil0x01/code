@@ -14,13 +14,13 @@ import {
 } from "./types";
 import { findImageDir } from "./image-dir";
 
-const LABEL = "nullfuse.sandbox";
+const LABEL = "prefill.sandbox";
 const DEFAULT_IMAGE = "node:24-bookworm-slim";
 const DEFAULT_WORKDIR = "/workspace";
 // Numeric, so it works with images that have no passwd entry for it.
 const SANDBOX_USER = "1000:1000";
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const PROXY_HOST = "nf-egress";
+const PROXY_HOST = "pf-egress";
 const PROXY_PORT = 3128;
 
 type RunOptions = {
@@ -145,12 +145,12 @@ export function recordingHarness() {
 }
 
 export function sandboxImage() {
-	return imageTag("nullfuse-sandbox", imageDir(), ["Dockerfile"]);
+	return imageTag("prefill-sandbox", imageDir(), ["Dockerfile"]);
 }
 
 /** The larger image with a browser, only for runs that record a video. */
 export function recordingImage() {
-	return imageTag("nullfuse-recording", recordingDir(), ["Dockerfile"]);
+	return imageTag("prefill-recording", recordingDir(), ["Dockerfile"]);
 }
 
 async function ensureImage(tag: string, dir: string) {
@@ -351,7 +351,7 @@ export class DockerDriver implements SandboxDriver {
 	async create(options: CreateSandboxOptions = {}): Promise<Sandbox> {
 		const memoryMb = options.memoryMb ?? 2048;
 		const workdir = options.workdir ?? DEFAULT_WORKDIR;
-		const id = `nf-sbx-${randomBytes(6).toString("hex")}`;
+		const id = `pf-sbx-${randomBytes(6).toString("hex")}`;
 
 		const args = [
 			"run",
@@ -361,7 +361,7 @@ export class DockerDriver implements SandboxDriver {
 			"--label",
 			`${LABEL}=1`,
 			"--label",
-			`nullfuse.created=${Date.now()}`,
+			`prefill.created=${Date.now()}`,
 			"--memory",
 			`${memoryMb}m`,
 			"--memory-swap",

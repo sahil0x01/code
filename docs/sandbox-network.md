@@ -15,7 +15,7 @@ unreachable there.
 ## Docker
 
 The sandbox joins a Docker network with no route out. A small proxy on that network forwards to allowed
-domains and refuses private addresses. One proxy container (`nf-egress-...`) is kept per set of rules;
+domains and refuses private addresses. One proxy container (`pf-egress-...`) is kept per set of rules;
 remove old ones with `docker rm -f`, then `docker network rm`. Programs that ignore `HTTP_PROXY` cannot
 connect at all, including the browser loading outside images or scripts during a recording.
 
