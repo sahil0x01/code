@@ -49,21 +49,26 @@ export function transcript(messages: ModelMessage[], threshold: number) {
 }
 
 /**
- * What replaces the history: the notes, with the latest request word for word, then the
- * last step as it was, so its results do not have to be fetched again.
+ * What replaces the history: the notes, with the latest request and what the user sent
+ * during the work word for word, then the last step as it was, so its results do not have
+ * to be fetched again.
  */
 export function compacted(
 	request: ModelMessage | undefined,
 	summary: string,
 	lastStep: ModelMessage[],
+	sentSince: ModelMessage[] = [],
 ): ModelMessage[] {
 	const asked = request ? headAndTail(textOf(request), MAX_REQUEST_CHARS) : "";
+	const later = sentSince.map((message) => headAndTail(textOf(message), MAX_MESSAGE_CHARS)).filter(Boolean);
 	return [
 		{
 			role: "user",
 			content: [
 				"The conversation grew too long for the model, so it was replaced by the notes below.",
 				asked && `<latest_request>\n${asked}\n</latest_request>`,
+				later.length > 0 &&
+					`<sent_during_the_work>\n${later.join("\n\n")}\n</sent_during_the_work>\nThese came after the request. Where they disagree with it, the later message wins.`,
 				`<notes>\n${summary}\n</notes>`,
 				"Carry on with the work. The files are as you left them; read a file again before editing it.",
 			]

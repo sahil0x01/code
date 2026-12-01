@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { type ChatState, sendMessage, stopRun } from "@/actions/chats";
 import {
 	IconButton,
@@ -46,6 +46,10 @@ export function MessageForm({
 	const [content, setContent] = useState("");
 	const [model, setModel] = useState(defaultModel);
 	const attachments = useAttachments();
+	const steerButton = useRef<HTMLButtonElement>(null);
+	// A command changes how a run works, so it cannot join one that already started.
+	const command = content.trimStart().startsWith("/");
+	const canSteer = running !== undefined && !running.stopping && !command;
 
 	const [state, formAction, pending] = useActionState(
 		async (previous: ChatState, formData: FormData) => {
@@ -83,7 +87,10 @@ export function MessageForm({
 							// On touch keyboards Enter makes a new line; the Send button sends.
 							if (window.matchMedia("(pointer: coarse)").matches) return;
 							event.preventDefault();
-							if (!pending && content.trim() !== "") event.currentTarget.form?.requestSubmit();
+							if (pending || content.trim() === "") return;
+							// Cmd or Ctrl + Enter steers the running agent; plain Enter queues.
+							const steer = (event.metaKey || event.ctrlKey) && canSteer;
+							event.currentTarget.form?.requestSubmit(steer ? steerButton.current : undefined);
 						}}
 						maxLength={MAX_MESSAGE_LENGTH}
 						rows={1}
@@ -114,13 +121,34 @@ export function MessageForm({
 									hint={running.stopping ? "Stopping..." : "Stop the run"}
 								/>
 							)}
+							{running && (
+								<IconButton
+									ref={steerButton}
+									type="submit"
+									name="intent"
+									value="steer"
+									disabled={pending || content.trim() === "" || !canSteer}
+									icon="steer"
+									tone="secondary"
+									label="Steer"
+									hint={
+										command
+											? "Commands can't steer a running agent. Send to queue it."
+											: "Steer: the agent reads this after its current step. Cmd/Ctrl + Enter"
+									}
+								/>
+							)}
 							<IconButton
 								type="submit"
 								disabled={pending || content.trim() === ""}
 								icon="send"
 								busy={pending}
-								label={pending ? "Sending" : "Send"}
-								hint="Send: Enter. New line: Shift + Enter"
+								label={pending ? "Sending" : running ? "Queue" : "Send"}
+								hint={
+									running
+										? "Queue: runs after this one. Enter. New line: Shift + Enter"
+										: "Send: Enter. New line: Shift + Enter"
+								}
 							/>
 						</span>
 					</div>

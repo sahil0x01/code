@@ -70,10 +70,16 @@ function AttachedFiles({ files }: { files: Attached[] }) {
 	);
 }
 
+/** When the agent read a message sent while it worked. */
+function steeredNote(step: number | null) {
+	if (step === null || step === 0) return "Steered the agent before its first step";
+	return `Steered the agent after step ${step}`;
+}
+
 function MessageView({ message, files = [] }: { message: Message; files?: Attached[] }) {
 	const sent = message.createdAt.toLocaleString("en");
 	if (message.role === "user") {
-		return (
+		const bubble = (
 			<div
 				title={sent}
 				className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words border border-border bg-surface-2 px-4 py-2.5 text-[15px] leading-relaxed"
@@ -81,6 +87,13 @@ function MessageView({ message, files = [] }: { message: Message; files?: Attach
 				<span className="sr-only">You: </span>
 				{message.content}
 				{files.length > 0 && <AttachedFiles files={files} />}
+			</div>
+		);
+		if (message.steeredRunId === null) return bubble;
+		return (
+			<div className="flex flex-col items-end gap-1">
+				<span className="font-mono text-xs text-subtle">{steeredNote(message.steeredStep)}</span>
+				{bubble}
 			</div>
 		);
 	}
@@ -146,8 +159,15 @@ export default async function ChatPage({
 		messages.filter((message) => message.runId !== null && runIds.has(message.runId)),
 		(message) => message.runId,
 	);
+	// A message the agent read while it worked is shown inside that run.
+	const steeredByRun = Map.groupBy(
+		messages.filter((message) => message.steeredRunId !== null && runIds.has(message.steeredRunId)),
+		(message) => message.steeredRunId,
+	);
 	const shown = messages.filter(
-		(message) => message.runId === null || !runIds.has(message.runId),
+		(message) =>
+			(message.runId === null || !runIds.has(message.runId)) &&
+			(message.steeredRunId === null || !runIds.has(message.steeredRunId)),
 	);
 
 	const unfinished = runs.filter(
@@ -253,8 +273,17 @@ export default async function ChatPage({
 												run={run}
 												steps={stepsByRun.get(run.id) ?? []}
 												ahead={unfinished.findIndex((other) => other.id === run.id)}
+												steering={run.steer && run.status === "queued" && running !== undefined}
 											/>
 										)}
+										{run &&
+											(steeredByRun.get(run.id) ?? []).map((steered) => (
+												<MessageView
+													key={steered.id}
+													message={steered}
+													files={attached.filter((file) => file.messageId === steered.id)}
+												/>
+											))}
 										{run &&
 											(answersByRun.get(run.id) ?? []).map((answer) => (
 												<MessageView key={answer.id} message={answer} />

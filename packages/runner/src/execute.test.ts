@@ -689,6 +689,30 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		].sort((a, b) => a.path.localeCompare(b.path)));
 	});
 
+	it("reads a message sent while it works, and does not run it again after", async () => {
+		const { userId, chatId, runId } = await setup();
+		let steered: string | undefined;
+		const model = new MockLanguageModelV4({
+			doGenerate: async () => {
+				if (model.doGenerateCalls.length > 1) return answer("Wrote notes in blue.");
+				const sent = await addMessage(db, { userId, chatId, model: "deepseek-v4-pro", content: "Write them in blue", steer: true });
+				if (!sent.ok) throw new Error(sent.reason);
+				steered = sent.messageId;
+				// Long enough for the next check of the queue.
+				await new Promise((resolve) => setTimeout(resolve, 400));
+				return toolCalls({ name: "bash", input: { command: "true" } });
+			},
+		});
+
+		const result = await executeRun(deps(model, { stopPollMs: 50 }), runId);
+
+		expect(result).toMatchObject({ claimed: true, status: "succeeded" });
+		expect(JSON.stringify(model.doGenerateCalls[1]?.prompt)).toContain("Write them in blue");
+		expect((await listRuns(db, userId, chatId)).map((row) => row.id)).toEqual([runId]);
+		const message = (await listMessages(db, userId, chatId)).find((row) => row.id === steered);
+		expect(message).toMatchObject({ steeredRunId: runId, steeredStep: 1 });
+	});
+
 	it("stops a run in the middle of a long command when the user asks", async () => {
 		const { userId, chatId, runId } = await setup();
 		const model = new MockLanguageModelV4({

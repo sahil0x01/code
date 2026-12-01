@@ -4,6 +4,7 @@ import {
 	type AgentStep,
 	type BaseMerge,
 	changedSince,
+	createSteering,
 	DEFAULT_LIMITS,
 	modelCost,
 	mergeBaseWith,
@@ -16,6 +17,7 @@ import {
 	runAgent,
 	type RunAgentOptions,
 	saveProgress,
+	type Skill,
 	skillInstructions,
 	startBaseMerge,
 	SYSTEM_PROMPT,
@@ -38,6 +40,7 @@ import {
 	finishRun,
 	getRunProgress,
 	isStopRequested,
+	listSteering,
 	loadEarlierWork,
 	loadRunContext,
 	queueRecordingDeletion,
@@ -56,6 +59,8 @@ import {
 	setRunLive,
 	setVerification,
 	setWorkingBranchIfUnset,
+	type SteerMessage,
+	markSteered,
 	touchRun,
 	MODEL_MARKUP,
 } from "@prefill/db";
@@ -63,7 +68,7 @@ import { type ModelInputs, TEXT_ONLY } from "@prefill/models/media";
 import { BASIC_LEVELS, closestChoice, isOwnModelKey } from "@prefill/models/providers";
 import { type Sandbox, SandboxCapacityError, type SandboxDriver } from "@prefill/sandbox";
 import { recordingKey, screenshotKey } from "@prefill/storage";
-import type { LanguageModel } from "ai";
+import type { LanguageModel, UserModelMessage } from "ai";
 import { attachFiles } from "./attachments";
 import { checkAppTool } from "./check-app";
 import { liveWriter } from "./live";
@@ -165,6 +170,8 @@ const VERIFY_OUTPUT_CHARS = 4000;
 const DEFAULT_HEARTBEAT_MS = 15_000;
 const DEFAULT_CHECKPOINT_STEPS = 5;
 const DEFAULT_MAX_DISK_MB = 2048;
+/** How long a run waits, once the agent is done, to hear whether its last messages were read. */
+const STEERING_SETTLE_MS = 5_000;
 // Both of our own models take a million tokens.
 const OUR_CONTEXT_TOKENS = 1_000_000;
 const SETUP_SCRIPT = ".agents/setup";
@@ -230,6 +237,7 @@ function instructionsFor(
 		SYSTEM_PROMPT,
 		"",
 		`Project: ${context.project.fullName}. You are on the branch ${branch}, started from ${context.chat.baseBranch}. Your changes are saved to this branch automatically when you finish; do not push or switch branches.`,
+		"The user can send more messages while you work. They arrive between your steps, after the request. Where one disagrees with what came before, the newest wins. Say in your summary how you handled each.",
 	];
 	if (context.project.testCommand) lines.push(`To run the tests: ${context.project.testCommand}`);
 	if (setup) lines.push(setup);
@@ -292,6 +300,25 @@ function instructionsFor(
 }
 
 class MergeNotSaved extends Error {}
+
+/** A steering message as the model gets it: files it points at shown, and its own files in the sandbox. */
+async function asUserMessage(sandbox: Sandbox, sent: SteerMessage, inputs: ModelInputs, skills: Skill[]) {
+	const content = await expandMessage(sandbox, sent.content, skills);
+	const [built] = await attachFiles(sandbox, [{ role: "user", content, attachments: sent.attachments }], inputs);
+	return built as UserModelMessage;
+}
+
+/** Waits for the promises, but no longer than `ms`. */
+async function settle(promises: Promise<unknown>[], ms: number) {
+	let timer: NodeJS.Timeout | undefined;
+	await Promise.race([
+		Promise.allSettled(promises),
+		new Promise((resolve) => {
+			timer = setTimeout(resolve, ms);
+		}),
+	]);
+	clearTimeout(timer);
+}
 
 function mergedWithoutModel(context: RunContext, merge: BaseMerge): AgentRun {
 	const base = context.chat.baseBranch;
@@ -479,6 +506,29 @@ async function perform(
 		? await mergeBaseWith(sandbox, spec)
 		: undefined;
 
+	// Messages the user sends while the agent works. The database says which are waiting;
+	// the SDK says which the agent read, and only those leave the queue.
+	const steering = createSteering();
+	let steerable = false;
+	const offered = new Set<string>();
+	const reads: Promise<unknown>[] = [];
+	const offerSteering = async () => {
+		for (const waiting of await listSteering(deps.db, runId, attempt)) {
+			if (offered.has(waiting.id)) continue;
+			offered.add(waiting.id);
+			const outcome = steering.steer(await asUserMessage(sandbox, waiting, inputs, skills), { id: waiting.id });
+			reads.push(
+				outcome
+					.then((read) =>
+						read.type === "delivered"
+							? markSteered(deps.db, { runId, attempt, messageId: read.id, stepIndex: read.stepNumber + before.steps })
+							: undefined,
+					)
+					.catch((error) => console.warn("could not record a steering message", describe(error))),
+			);
+		}
+	};
+
 	// A Stop is a flag in the database, so it works whatever runs the job.
 	const stop = new AbortController();
 	let diskExceeded = false;
@@ -500,6 +550,7 @@ async function perform(
 			polling = true;
 			try {
 				if (await isStopRequested(deps.db, runId)) stop.abort();
+				else if (steerable) await offerSteering();
 			} catch {
 				// Checked again on the next tick.
 			} finally {
@@ -748,7 +799,9 @@ async function perform(
 		try {
 			await checkDisk();
 			// A merge without conflicts needs no model.
-			agent = merge && merge.state !== "conflicts" ? mergedWithoutModel(context, merge) : await runAgent({
+			const withoutModel = merge !== undefined && merge.state !== "conflicts";
+			steerable = !withoutModel;
+			agent = withoutModel ? mergedWithoutModel(context, merge) : await runAgent({
 				...(own
 					? { model: own.model, ...own.settings }
 					: {
@@ -760,6 +813,8 @@ async function perform(
 						}),
 				sandbox,
 				messages: await attachFiles(sandbox, withEarlierWork(await expanded(), memory), inputs),
+				steering,
+				steered: await Promise.all(context.steered.map((sent) => asUserMessage(sandbox, sent, inputs, skills))),
 				toolImages: inputs.toolImage,
 				readOnly,
 				env,
@@ -819,7 +874,10 @@ async function perform(
 			agentError = error;
 		}
 	} finally {
+		steerable = false;
 		unwatch();
+		// Saved before the run ends, so a message the agent read never also runs after it.
+		await settle(reads, STEERING_SETTLE_MS);
 	}
 	// A hung worker can wake up after the run moved on; it must not save over the new attempt.
 	if (!fence.superseded && !(await touchRun(deps.db, runId, attempt).catch(() => true))) {

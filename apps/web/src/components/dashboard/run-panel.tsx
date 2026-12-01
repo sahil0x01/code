@@ -111,12 +111,15 @@ export function RunPanel({
 	steps,
 	ahead,
 	canPlay,
+	steering = false,
 }: {
 	chatId: string;
 	canPlay: boolean;
 	run: RunRow;
 	steps: ActivityStep[];
 	ahead: number;
+	/** Sent to steer the run that is working now, which has not read it yet. */
+	steering?: boolean;
 }) {
 	const active = run.status === "queued" || run.status === "running";
 	const detail = (count: number, note: string) => (count > 0 ? ` (${formatTokens(count)} ${note})` : "");
@@ -148,6 +151,12 @@ export function RunPanel({
 					</>
 				}
 			/>
+
+			{steering && (
+				<p className="text-sm text-muted">
+					Waiting for the agent to finish its current step. If the run ends first, this runs next.
+				</p>
+			)}
 
 			{run.status === "queued" && (
 				<form action={stopRun}>

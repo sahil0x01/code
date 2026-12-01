@@ -312,12 +312,19 @@ export const message = pgTable(
 		runId: uuid("run_id").references((): AnyPgColumn => run.id, {
 			onDelete: "set null",
 		}),
+		// A message the user sent while a run was working, which that run read between its steps.
+		steeredRunId: uuid("steered_run_id").references((): AnyPgColumn => run.id, {
+			onDelete: "set null",
+		}),
+		// How many steps of that run were done when it read the message.
+		steeredStep: integer("steered_step"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
 	},
 	(t) => [
 		index("message_chat_created_idx").on(t.chatId, t.createdAt),
+		index("message_steered_run_idx").on(t.steeredRunId),
 		check("message_role_check", sql`${t.role} in ('user', 'assistant')`),
 	],
 );
@@ -435,6 +442,9 @@ export const run = pgTable(
 		updateBase: boolean("update_base").notNull().default(false),
 		// The agent only reads and proposes; nothing is changed or pushed.
 		planOnly: boolean("plan_only").notNull().default(false),
+		// Sent while another run was working: that run reads it between steps if it can.
+		// When it cannot, this run starts after it like any follow-up.
+		steer: boolean("steer").notNull().default(false),
 		recording: jsonb("recording").$type<RunRecording>(),
 		heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }),
 		// Set while the run waits for room to start. Cleared once it has a sandbox.
