@@ -1,23 +1,52 @@
-# Prefill Code
+# Code by Prefill
 
-An open-source cloud coding agent. Give it a task on one of your GitHub
-repositories, and it works in an isolated sandbox and opens a pull request for
-you to review.
+**Give it a task. Get a pull request.**
 
-Hosted at [code.prefill.here](https://code.prefill.here) (coming soon).
+An open-source cloud coding agent. It works on your GitHub repository in an
+isolated sandbox and opens a pull request for you to review.
 
-> **Status:** early development. Not ready to use yet.
+[code.prefill.here](https://code.prefill.here) · Invite-only while we test.
+Join the waitlist on the site.
 
-## Concepts
+## Videos
 
-- **Project**: a connected GitHub repository
-- **Task**: what you asked the agent to do
-- **Run**: one attempt at a task
-- **Credits**: what runs cost
+| Launch film | Demo: one real task, start to merge |
+| --- | --- |
+| [![Launch film](apps/web/public/demo/launch.jpg)](https://code.prefill.here/demo/launch.mp4) | [![Demo](apps/web/public/demo/flow.jpg)](https://code.prefill.here/demo/flow.mp4) |
 
-## Local development
+Click an image to play. Both use real footage of the app. Nothing is staged.
 
-Requirements: Node.js 24 or newer, [pnpm](https://pnpm.io), and Docker.
+## How it works
+
+1. **Describe the task.** Plain language, or start from a GitHub issue. Pick the
+   repository, branch and model.
+2. **Run many at once.** Each chat gets its own sandbox. Watch live, or wait for
+   the notification.
+3. **See the proof.** For web apps, the agent checks the change in a real
+   browser and records a video and screenshots.
+4. **Review and merge.** Every chat ends in a pull request with a summary and
+   the proof linked. Merge it from the app.
+
+## Pricing
+
+1 credit = 1 cent. No subscription, no card.
+
+- **Free:** 200 credits a month while we test, topped up on the 1st.
+- **Machine time:** $0.30 an hour, billed by the minute.
+- **Our models:** provider price + 20%. Or bring your own key.
+- **Web use:** 0.12 credits per search or page read.
+
+Buying credits is not open yet.
+
+## Good to know
+
+- Sign in with GitHub. GitHub repositories only.
+- You choose which repositories the GitHub app can reach.
+- Early version. Feedback decides what comes next.
+
+## Run it locally
+
+Needs Node.js 24+, [pnpm](https://pnpm.io) and Docker.
 
 ```bash
 pnpm install
@@ -26,25 +55,19 @@ pnpm db:up
 pnpm dev
 ```
 
-Then open http://localhost:3000.
+Open http://localhost:3000.
 
-Checks that must pass before a pull request:
+Before a pull request, these must pass:
 
 ```bash
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
+pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Please read our
-[Code of Conduct](CODE_OF_CONDUCT.md) first.
-
-## Security
-
-Report vulnerabilities privately. See [SECURITY.md](SECURITY.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately via
+[SECURITY.md](SECURITY.md).
 
 ## License
 
