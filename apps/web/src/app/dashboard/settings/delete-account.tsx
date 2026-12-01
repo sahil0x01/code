@@ -11,6 +11,8 @@ export function DeleteAccount({ email }: { email: string }) {
 	const [confirm, setConfirm] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [needsReauth, setNeedsReauth] = useState(false);
+	// The confirmation only appears once asked for, so the page does not open on a red form.
+	const [asked, setAsked] = useState(false);
 
 	async function onDelete() {
 		setError(null);
@@ -49,8 +51,16 @@ export function DeleteAccount({ email }: { email: string }) {
 		);
 	}
 
+	if (!asked) {
+		return (
+			<button type="button" onClick={() => setAsked(true)} className={`${buttonClass("secondary", "sm")} w-fit hover:text-red`}>
+				Delete account...
+			</button>
+		);
+	}
+
 	return (
-		<div className="flex flex-col gap-3">
+		<div className="pixel-inset flex flex-col gap-3 bg-background p-4">
 			<label htmlFor={confirmId} className="text-sm">
 				Type <span className="font-mono">{email}</span> to confirm
 			</label>
@@ -60,16 +70,29 @@ export function DeleteAccount({ email }: { email: string }) {
 				onChange={(e) => setConfirm(e.target.value)}
 				autoComplete="off"
 				spellCheck={false}
+				autoFocus
 				className={`${field} max-w-sm font-mono`}
 			/>
-			<button
-				type="button"
-				className={`${buttonClass("danger")} w-fit`}
-				disabled={confirm !== email}
-				onClick={onDelete}
-			>
-				Delete my account
-			</button>
+			<div className="flex flex-wrap gap-2">
+				<button
+					type="button"
+					className={`${buttonClass("danger", "sm")} w-fit`}
+					disabled={confirm !== email}
+					onClick={onDelete}
+				>
+					Delete my account
+				</button>
+				<button
+					type="button"
+					className={`${buttonClass("secondary", "sm")} w-fit`}
+					onClick={() => {
+						setAsked(false);
+						setConfirm("");
+					}}
+				>
+					Cancel
+				</button>
+			</div>
 			{error && (
 				<p role="alert" className="text-sm text-red">
 					{error}

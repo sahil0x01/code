@@ -1,5 +1,14 @@
 import { MAX_MESSAGE_LENGTH } from "@prefill/pulls/limits";
-import { isOwnModelKey, ownModelKey, parseOwnModelKey } from "@prefill/models/providers";
+import {
+	type ConnectionModel,
+	isOwnModelKey,
+	ownModelKey,
+	type ProviderId,
+	parseOwnModelKey,
+	BASIC_LEVELS,
+	choiceLabel,
+	thinkingChoices,
+} from "@prefill/models/providers";
 
 export const MODELS = [
 	{ id: "deepseek-flash", label: "DeepSeek Flash", hint: "Default" },
@@ -12,15 +21,33 @@ export const DEFAULT_MODEL_ID: ModelId = "deepseek-flash";
 
 export type ModelSource = "credits" | "own";
 
+/**
+ * One model from a user's saved keys, as the chat offers it. `group` is the key's name;
+ * `choices` the thinking values the model takes, as it names them (empty hides the picker).
+ */
+export type OwnModelOption = { key: string; label: string; group: string; choices: string[] };
+
+/** Every model on the user's saved keys, grouped by key, in the order the keys were saved. */
+export function ownModelOptions(
+	connections: { id: string; label: string; provider: ProviderId; models: ConnectionModel[] }[],
+): OwnModelOption[] {
+	return connections.flatMap((connection) =>
+		connection.models.map((model) => ({
+			key: ownModelKey(connection.id, model.id),
+			label: model.id,
+			group: connection.label,
+			choices: thinkingChoices(connection.provider, model.thinking),
+		})),
+	);
+}
+
 /** The model to start with: the last one used if it still fits the source chosen in Settings. */
-export function startingModel(source: ModelSource, ownModelIds: string[], last?: string): ModelId {
+export function startingModel(source: ModelSource, ownKeys: string[], last?: string): ModelId {
 	const fits = (model: string) =>
-		source === "own"
-			? isOwnModelKey(model) && ownModelIds.some((id) => ownModelKey(id) === model)
-			: !isOwnModelKey(model) && isModelId(model);
+		source === "own" ? isOwnModelKey(model) && ownKeys.includes(model) : !isOwnModelKey(model) && isModelId(model);
 	if (last && fits(last)) return last as ModelId;
-	const first = ownModelIds[0];
-	return source === "own" && first ? (ownModelKey(first) as ModelId) : DEFAULT_MODEL_ID;
+	const first = ownKeys[0];
+	return source === "own" && first ? (first as ModelId) : DEFAULT_MODEL_ID;
 }
 
 export function isModelId(value: string): value is ModelId {
@@ -28,19 +55,16 @@ export function isModelId(value: string): value is ModelId {
 	return MODELS.some((model) => model.id === value) || parseOwnModelKey(value) !== null;
 }
 
-export const REASONING_OPTIONS = [
-	{ id: "off", label: "Thinking off" },
-	{ id: "low", label: "Low thinking" },
-	{ id: "high", label: "High thinking" },
-	{ id: "max", label: "Max thinking" },
-] as const;
+/** Prefill's own models' levels. A user's own model offers its own (see `thinkingChoices`). */
+export const REASONING_OPTIONS = BASIC_LEVELS.map((id) => ({ id, label: choiceLabel(id) }));
 
-export type ReasoningId = (typeof REASONING_OPTIONS)[number]["id"];
+export type ReasoningId = string;
 
 export const DEFAULT_REASONING: ReasoningId = "high";
 
+/** A thinking value as providers name them. Whether a model takes it is settled when it runs. */
 export function isReasoningId(value: unknown): value is ReasoningId {
-	return REASONING_OPTIONS.some((option) => option.id === value);
+	return typeof value === "string" && /^[a-z]{1,20}$/.test(value);
 }
 
 export { MAX_MESSAGE_LENGTH };

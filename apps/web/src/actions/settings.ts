@@ -52,7 +52,7 @@ export async function chooseModelSource(_previous: SourceState, formData: FormDa
 	const source = z.enum(modelSources).safeParse(formData.get("source"));
 	if (!source.success) return { status: "error", message: "Pick one of the two options." };
 	if (!(await setModelSource(db, user.id, source.data))) {
-		return { status: "error", message: "Add a model with your own key below first." };
+		return { status: "error", message: "Save a key below first." };
 	}
 	revalidatePath("/dashboard", "layout");
 	return { status: "success" };

@@ -72,7 +72,7 @@ export type RunAgentOptions = {
 	/** Settings only one provider understands, such as how hard to think. */
 	providerOptions?: Record<string, Record<string, JSONValue>>;
 	/** How hard to think, in the SDK's own words, for providers that take it that way. */
-	reasoning?: "none" | "low" | "high" | "xhigh";
+	reasoning?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 	maxOutputTokens?: number;
 	/** Offered to the model beside the built-in tools. */
 	tools?: ToolSet;

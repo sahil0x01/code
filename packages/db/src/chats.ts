@@ -5,7 +5,7 @@ import type { NewAttachment } from "./attachments";
 import { availableCredits, settleRuns } from "./credits";
 import { getModelSource } from "./preferences";
 import { chatState, chatUnread } from "./inbox";
-import { attachment, chat, message, project, run, type ReasoningLevel, userModel } from "./schema";
+import { attachment, chat, message, modelConnection, project, run, type ReasoningLevel } from "./schema";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -46,22 +46,23 @@ export async function countUnfinishedRuns(tx: Tx, userId: string) {
 export type ModelCheck = { ok: true; label: string | null } | { ok: false; reason: "model_removed" | "wrong_source" };
 
 /**
- * A user's own model must still be theirs, and the model must come from the source the user
- * chose in settings: our models or their own keys, never both. The run keeps its name for later.
+ * A user's own model must come from a connection that is still theirs and still lists it, and
+ * the model must come from the source the user chose in settings: our models or their own keys,
+ * never both. The run keeps the model's name for later.
  */
 export async function modelFor(tx: Tx, userId: string, model: string): Promise<ModelCheck> {
 	const own = isOwnModelKey(model);
 	let label: string | null = null;
 	if (own) {
-		const id = parseOwnModelKey(model);
-		const [found] = id
+		const key = parseOwnModelKey(model);
+		const [found] = key
 			? await tx
-					.select({ label: userModel.label })
-					.from(userModel)
-					.where(and(eq(userModel.id, id), eq(userModel.userId, userId)))
+					.select({ label: modelConnection.label, models: modelConnection.models })
+					.from(modelConnection)
+					.where(and(eq(modelConnection.id, key.connectionId), eq(modelConnection.userId, userId)))
 			: [];
-		if (!found) return { ok: false, reason: "model_removed" };
-		label = found.label;
+		if (!key || !found?.models.some((listed) => listed.id === key.modelId)) return { ok: false, reason: "model_removed" };
+		label = `${key.modelId} · ${found.label}`;
 	}
 	if (own !== ((await getModelSource(tx, userId)) === "own")) return { ok: false, reason: "wrong_source" };
 	return { ok: true, label };

@@ -4,7 +4,7 @@ import { createGoogle } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { JSONValue, LanguageModel } from "ai";
-import type { ProviderId } from "./providers";
+import { closestChoice, type ModelThinking, type ProviderId, thinkingChoices } from "./providers";
 import { guardedFetch, type UrlRules } from "./safe-url";
 
 export type ModelConfig = {
@@ -18,7 +18,41 @@ export type ModelConfig = {
 export type ModelOptions = UrlRules & {
 	/** Replaces the network, for tests. */
 	fetch?: typeof fetch;
+	/** An opaque id that stays the same for one conversation (see `openCodeHeaders`). */
+	session?: string;
 };
+
+/** How Prefill names itself to providers that ask clients to. */
+export const CLIENT_NAME = "code-by-prefill/1.0";
+
+/**
+ * OpenCode (Zen and Go, under opencode.ai) asks coding agents to name themselves and to send a
+ * stable session id per conversation, for routing and prompt caching; Go refuses requests
+ * without one. Only sent to OpenCode, so other servers never see the session id.
+ */
+export function openCodeHeaders(baseUrl: string, session?: string): Record<string, string> | undefined {
+	let host: string;
+	try {
+		host = new URL(baseUrl).hostname.toLowerCase();
+	} catch {
+		return undefined;
+	}
+	if (host !== "opencode.ai") return undefined;
+	return { "user-agent": CLIENT_NAME, ...(session && { "x-opencode-session": session }) };
+}
+
+/**
+ * Puts our name first in the user agent. The AI SDK sets its own on every call, which would
+ * replace one given as a provider header, so it is added as the request leaves.
+ */
+function namedFetch(base: typeof fetch): typeof fetch {
+	return ((input: string | URL | Request, init?: RequestInit) => {
+		const headers = new Headers(init?.headers);
+		const current = headers.get("user-agent");
+		headers.set("user-agent", current?.startsWith(CLIENT_NAME) ? current : `${CLIENT_NAME} ${current ?? ""}`.trim());
+		return base(input, { ...init, headers });
+	}) as typeof fetch;
+}
 
 export function createUserModel(config: ModelConfig, options: ModelOptions = {}): LanguageModel {
 	const { apiKey, modelId } = config;
@@ -43,16 +77,17 @@ export function createUserModel(config: ModelConfig, options: ModelOptions = {})
 				name: "custom",
 				apiKey,
 				baseURL: config.baseUrl,
-				fetch: options.fetch ?? guardedFetch(options),
+				headers: openCodeHeaders(config.baseUrl, options.session),
+				fetch: openCodeHeaders(config.baseUrl)
+					? namedFetch(options.fetch ?? guardedFetch(options))
+					: (options.fetch ?? guardedFetch(options)),
 				includeUsage: true,
 			}).chatModel(modelId);
 	}
 }
 
-export type ThinkingLevel = "off" | "low" | "high" | "max";
-
 export type CallSettings = {
-	reasoning?: "none" | "low" | "high" | "xhigh";
+	reasoning?: SdkReasoning;
 	providerOptions?: Record<string, Record<string, JSONValue>>;
 	maxOutputTokens?: number;
 };
@@ -60,38 +95,60 @@ export type CallSettings = {
 // Anthropic requires a limit, and the SDK assumes a very low one for names it does not know.
 const MAX_ANTHROPIC_OUTPUT = 64_000;
 
-const EFFORT = { off: "none", low: "low", high: "high", max: "xhigh" } as const;
+type SdkReasoning = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+const SDK_VALUES: readonly string[] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 
-/** How the chat's thinking level, and anything else a provider needs, is sent. */
+// Prefill's four levels, for models the catalog does not know (as before it was read).
+const BASIC = { off: "none", low: "low", high: "high", max: "xhigh" } as const;
+
+/** The AI SDK's value for a chosen thinking value, or undefined to leave it to the provider. */
+function sdkValue(value: string, known: boolean): SdkReasoning | undefined {
+	if (!known) return BASIC[value as keyof typeof BASIC];
+	if (value === "off") return "none";
+	return SDK_VALUES.includes(value) ? (value as SdkReasoning) : undefined;
+}
+
+/**
+ * How the chat's thinking choice, and anything else a provider needs, is sent. `thinking` is
+ * what the catalog says the model accepts (see `thinkingChoices`): the choice moves to the
+ * nearest one the model offers, is sent as the model names it, and nothing about thinking is
+ * sent when it offers none.
+ */
 export function callSettings(
 	provider: ProviderId,
-	level: ThinkingLevel,
+	chosen: string,
 	maxOutputTokens?: number | null,
+	thinking: ModelThinking | null = null,
 ): CallSettings {
+	const value = closestChoice(chosen, thinkingChoices(provider, thinking));
+	const sdk = value === null ? undefined : sdkValue(value, thinking !== null);
+	const reasoning = sdk ? { reasoning: sdk } : {};
 	switch (provider) {
 		case "openai":
 			// Nothing is kept on OpenAI's side.
-			return { reasoning: EFFORT[level], providerOptions: { openai: { store: false } } };
+			return { ...reasoning, providerOptions: { openai: { store: false } } };
 		case "anthropic":
 			// Without this every step pays full price for the whole conversation again.
 			return {
-				reasoning: EFFORT[level],
+				...reasoning,
 				providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
 				...(maxOutputTokens && { maxOutputTokens: Math.min(maxOutputTokens, MAX_ANTHROPIC_OUTPUT) }),
 			};
 		case "google":
-			return { reasoning: EFFORT[level] };
+			return reasoning;
 		case "deepseek":
+			if (value === null) return {};
 			return {
 				providerOptions: {
 					deepseek:
-						level === "off"
+						value === "off" || value === "none"
 							? { thinking: { type: "disabled" } }
-							: { thinking: { type: "enabled" }, reasoningEffort: level },
+							: { thinking: { type: "enabled" }, ...(value !== "on" && { reasoningEffort: value }) },
 				},
 			};
-		// Many servers reject settings they do not know, so theirs are left as they are.
+		// Many servers reject settings they do not know. Only "reasoning_effort" is sent, and only
+		// with a value the catalog lists for this model.
 		case "openai-compatible":
-			return {};
+			return value && thinking ? { providerOptions: { openaiCompatible: { reasoningEffort: value } } } : {};
 	}
 }

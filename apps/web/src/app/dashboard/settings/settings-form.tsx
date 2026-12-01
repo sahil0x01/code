@@ -4,8 +4,9 @@ import { useActionState, useId } from "react";
 import { saveSettings, type SettingsState } from "@/actions/settings";
 import { Busy } from "@/components/ui/loading";
 import { buttonClass, field } from "@/components/ui/styles";
+import { Switch } from "@/components/ui/switch";
 import { BrowserNotifications } from "./browser-notifications";
-import { SettingsSection } from "./section";
+import { SettingsTopic } from "./section";
 
 type Props = {
 	name: string;
@@ -16,24 +17,32 @@ type Props = {
 
 const initialState: SettingsState = { status: "idle" };
 
-export function SettingsForm(props: Props) {
-	const [state, formAction, pending] = useActionState(
-		saveSettings,
-		initialState,
+function Saved({ state, pending }: { state: SettingsState; pending: boolean }) {
+	return (
+		<div className="flex items-center gap-3">
+			<button type="submit" disabled={pending} className={buttonClass("primary", "sm")}>
+				{pending ? <Busy>Saving...</Busy> : "Save changes"}
+			</button>
+			{state.status === "success" && <output className="text-sm text-green">Saved.</output>}
+			{state.status === "error" && (
+				<p role="alert" className="text-sm text-red">
+					{state.message}
+				</p>
+			)}
+		</div>
 	);
+}
+
+/** Profile and notifications save together, from the button under the notifications. */
+export function SettingsForm(props: Props) {
+	const [state, formAction, pending] = useActionState(saveSettings, initialState);
 	const nameId = useId();
 
 	return (
-		<form action={formAction} className="flex flex-col gap-4">
-			<SettingsSection
-				title="Profile"
-				description={`Signed in as ${props.email}. Your email and avatar come from GitHub.`}
-			>
+		<form action={formAction}>
+			<SettingsTopic id="profile" title="Profile" description="Your email and picture come from GitHub.">
 				<div className="flex flex-col gap-2">
-					<label
-						htmlFor={nameId}
-						className="font-mono text-xs uppercase text-subtle"
-					>
+					<label htmlFor={nameId} className="font-mono text-xs uppercase text-subtle">
 						Name
 					</label>
 					<input
@@ -46,46 +55,25 @@ export function SettingsForm(props: Props) {
 						className={`${field} max-w-sm`}
 					/>
 				</div>
-			</SettingsSection>
+				<div className="flex flex-col gap-1">
+					<span className="font-mono text-xs uppercase text-subtle">Email</span>
+					<span className="font-mono text-sm">{props.email}</span>
+				</div>
+			</SettingsTopic>
 
-			<SettingsSection title="Notifications">
-				<fieldset className="flex flex-col gap-3">
-					<legend className="sr-only">Notifications</legend>
-					<label className="flex items-center gap-3 text-sm">
-						<input
-							type="checkbox"
-							name="notifyRunFinished"
-							defaultChecked={props.notifyRunFinished}
-							className="size-4"
-						/>
-						Notify me when a run finishes
-					</label>
-					<label className="flex items-center gap-3 text-sm">
-						<input
-							type="checkbox"
-							name="notifyRunFailed"
-							defaultChecked={props.notifyRunFailed}
-							className="size-4"
-						/>
-						Notify me when a run fails
-					</label>
+			<SettingsTopic
+				id="notifications"
+				title="Notifications"
+				description="Shown in the app, and by your browser if you allow it."
+			>
+				<fieldset className="flex flex-col gap-4">
+					<legend className="sr-only">When to notify you</legend>
+					<Switch name="notifyRunFinished" defaultChecked={props.notifyRunFinished} label="When a run finishes" />
+					<Switch name="notifyRunFailed" defaultChecked={props.notifyRunFailed} label="When a run fails" />
 				</fieldset>
 				<BrowserNotifications />
-			</SettingsSection>
-
-			<div className="flex items-center gap-3">
-				<button type="submit" disabled={pending} className={buttonClass()}>
-					{pending ? <Busy>Saving...</Busy> : "Save changes"}
-				</button>
-				{state.status === "success" && (
-					<output className="text-sm text-green">Saved.</output>
-				)}
-				{state.status === "error" && (
-					<p role="alert" className="text-sm text-red">
-						{state.message}
-					</p>
-				)}
-			</div>
+				<Saved state={state} pending={pending} />
+			</SettingsTopic>
 		</form>
 	);
 }

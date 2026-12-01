@@ -15,6 +15,8 @@
 
   --accent: oklch(0.89 0.15 95);
   --accent-foreground: oklch(0.14 0 0);
+  /* Keyboard focus: the accent, deepened where the page is light so it shows on white. */
+  --focus: oklch(0.66 0.16 70);
   --blue: oklch(0.5 0.15 255);
   --green: oklch(0.68 0.16 150);
   --red: oklch(0.55 0.21 27);
@@ -26,6 +28,7 @@
 }
 
 :root[data-theme="dark"] {
+  --focus: oklch(0.89 0.15 95);
   color-scheme: dark;
   --background: oklch(0.14 0 0);
   --surface: oklch(0.18 0 0);
@@ -52,6 +55,7 @@
   --color-subtle: var(--subtle);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-focus: var(--focus);
   --color-blue: var(--blue);
   --color-green: var(--green);
   --color-red: var(--red);
@@ -224,9 +228,10 @@ input[type="radio"] {
   color: var(--accent-foreground);
 }
 
+/* A solid ring in the focus colour, held off the control by a gap so it reads against the pixel edges. */
 :focus-visible {
-  outline: 2px dashed var(--ink);
-  outline-offset: 3px;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

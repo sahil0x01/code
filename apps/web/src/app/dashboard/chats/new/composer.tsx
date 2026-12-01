@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { type ChatState, startChat } from "@/actions/chats";
 import {
 	IconButton,
+	levelsFor,
 	ModelPicker,
 	type OwnModelOption,
 	Picker,
@@ -73,7 +74,7 @@ export function Composer({ projects, initialProjectId, ownModels, source, initia
 					</button>
 				</p>
 			)}
-			<div onPaste={attachments.onPaste} className="pixel-inset flex flex-col bg-surface focus-within:bg-background focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-ink focus-within:outline-dashed">
+			<div onPaste={attachments.onPaste} className="pixel-inset flex flex-col bg-surface focus-within:bg-background focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-focus focus-within:outline-solid">
 				<MessageBox
 					projectId={projectId}
 					branch={branch}
@@ -105,11 +106,9 @@ export function Composer({ projects, initialProjectId, ownModels, source, initia
 						align="start"
 						name="projectId"
 						value={projectId}
-						onChange={(event) => {
-							const next = projects.find(
-								(project) => project.id === event.target.value,
-							);
-							setProjectId(event.target.value);
+						onChange={(nextId) => {
+							const next = projects.find((project) => project.id === nextId);
+							setProjectId(nextId);
 							if (issue) {
 								setContent(content.replace(issue.message, "").trim());
 								setIssue(null);
@@ -117,13 +116,8 @@ export function Composer({ projects, initialProjectId, ownModels, source, initia
 							if (next) setBranch(next.defaultBranch);
 						}}
 						aria-label="Project"
-					>
-						{projects.map((project) => (
-							<option key={project.id} value={project.id}>
-								{project.fullName}
-							</option>
-						))}
-					</Picker>
+						options={projects.map((project) => ({ value: project.id, label: project.fullName }))}
+					/>
 
 					<Tooltip hint="Base branch to start from">
 						<label className="flex h-8 items-center gap-1.5 px-2 text-muted hover:bg-surface-2 hover:text-foreground">
@@ -143,7 +137,7 @@ export function Composer({ projects, initialProjectId, ownModels, source, initia
 
 					<AttachButton attachments={attachments} />
 					<ModelPicker value={model} onChange={setModel} own={ownModels} source={source} />
-					<ReasoningPicker value={reasoning} onChange={setReasoning} />
+					<ReasoningPicker value={reasoning} onChange={setReasoning} levels={levelsFor(model, ownModels)} />
 					<RunToggles />
 
 					<span className="ml-auto">

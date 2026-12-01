@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { type ChatState, sendMessage, stopRun } from "@/actions/chats";
 import {
 	IconButton,
+	levelsFor,
 	ModelPicker,
 	type OwnModelOption,
 	ReasoningPicker,
@@ -68,7 +69,7 @@ export function MessageForm({
 			<form action={formAction} className="flex flex-col gap-2">
 				<input type="hidden" name="chatId" value={chatId} />
 
-				<div onPaste={attachments.onPaste} className="pixel-inset flex flex-col bg-surface focus-within:bg-background focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-ink focus-within:outline-dashed">
+				<div onPaste={attachments.onPaste} className="pixel-inset flex flex-col bg-surface focus-within:bg-background focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-focus focus-within:outline-solid">
 					<MessageBox
 						projectId={projectId}
 						branch={branch}
@@ -98,7 +99,7 @@ export function MessageForm({
 					<div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-2 pb-2.5">
 						<AttachButton attachments={attachments} />
 						<ModelPicker value={model} onChange={setModel} own={ownModels} source={source} />
-						<ReasoningPicker value={reasoning} onChange={setReasoning} />
+						<ReasoningPicker value={reasoning} onChange={setReasoning} levels={levelsFor(model, ownModels)} />
 						<RunToggles />
 
 						<span className="ml-auto flex gap-3">

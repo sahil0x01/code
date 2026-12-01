@@ -1,14 +1,14 @@
-import { isOwnModelKey, ownModelKey } from "@prefill/models/providers";
+import { choiceLabel, closestChoice, isOwnModelKey } from "@prefill/models/providers";
 import type { ComponentProps } from "react";
 import { Spinner } from "@/components/ui/loading";
 import { PixelIcon, type IconName } from "@/components/ui/pixel-icon";
+import { type MenuOption, SelectMenu } from "@/components/ui/select-menu";
 import { Tooltip } from "@/components/ui/tooltip";
-import { MODELS, REASONING_OPTIONS } from "@/lib/chat";
+import { MODELS, type OwnModelOption, REASONING_OPTIONS } from "@/lib/chat";
 
 type Align = ComponentProps<typeof Tooltip>["align"];
 
 const control = "flex h-8 min-w-0 items-center gap-1.5 text-muted hover:bg-surface-2 hover:text-foreground";
-const bare = "min-w-0 cursor-pointer truncate bg-transparent font-mono text-xs outline-none";
 
 /** An on or off option: an icon that lights up, and names itself while on. */
 export function Toggle({
@@ -27,7 +27,7 @@ export function Toggle({
 	return (
 		<Tooltip hint={hint} align={align}>
 			<label
-				className={`group/toggle ${control} cursor-pointer justify-center px-2 has-checked:pixel-flat has-checked:bg-accent has-checked:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-dashed has-focus-visible:outline-ink active:scale-90`}
+				className={`group/toggle ${control} cursor-pointer justify-center px-2 has-checked:pixel-flat has-checked:bg-accent has-checked:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-solid has-focus-visible:outline-focus active:scale-90`}
 			>
 				<input type="checkbox" name={name} aria-label={label} className="sr-only" />
 				<PixelIcon name={icon} />
@@ -39,29 +39,29 @@ export function Toggle({
 	);
 }
 
-/** A dropdown with an icon in front of it. */
+/** A dropdown with an icon in front of it, for the composer's toolbar. */
 export function Picker({
 	icon,
 	hint,
 	align,
-	children,
-	...select
-}: ComponentProps<"select"> & { icon: IconName; hint: string; align?: Align }) {
+	...menu
+}: Omit<ComponentProps<typeof SelectMenu>, "look" | "prefix"> & { icon: IconName; hint: string; align?: Align }) {
 	return (
 		<Tooltip hint={hint} align={align}>
-			<label className={`${control} cursor-pointer pl-2`}>
-				<PixelIcon name={icon} />
-				<select {...select} className={`${bare} h-full pr-1`}>
-					{children}
-				</select>
-			</label>
+			<SelectMenu {...menu} look="bare" align={align === "end" ? "end" : "start"} prefix={<PixelIcon name={icon} />} />
 		</Tooltip>
 	);
 }
 
 type Choice = { value: string; onChange(value: string): void };
 
-export type OwnModelOption = { id: string; label: string };
+export type { OwnModelOption };
+
+/** The thinking values offered for the chosen model. Null means Prefill's own four. */
+export function levelsFor(model: string, own: OwnModelOption[]): string[] | null {
+	if (!isOwnModelKey(model)) return null;
+	return own.find((option) => option.key === model)?.choices ?? null;
+}
 
 export function ModelPicker({
 	value,
@@ -70,7 +70,13 @@ export function ModelPicker({
 	source,
 }: Choice & { own: OwnModelOption[]; source: "credits" | "own" }) {
 	// A removed model stays selected, so a message is never moved to another one unnoticed.
-	const removed = isOwnModelKey(value) && !own.some((option) => ownModelKey(option.id) === value);
+	const removed = isOwnModelKey(value) && !own.some((option) => option.key === value);
+	const options: MenuOption[] = [
+		...(removed ? [{ value, label: "Removed model" }] : []),
+		...(source === "credits"
+			? MODELS.map((model) => ({ value: model.id, label: model.label, group: "Prefill credits" }))
+			: own.map((option) => ({ value: option.key, label: option.label, group: option.group }))),
+	];
 	return (
 		<Picker
 			icon="model"
@@ -79,46 +85,31 @@ export function ModelPicker({
 			name="model"
 			aria-label="Model"
 			value={value}
-			onChange={(event) => onChange(event.target.value)}
-		>
-			{removed && <option value={value}>Removed model</option>}
-			{source === "credits" ? (
-				<optgroup label="Prefill credits">
-					{MODELS.map((option) => (
-						<option key={option.id} value={option.id}>
-							{option.label}
-						</option>
-					))}
-				</optgroup>
-			) : (
-				<optgroup label="Your keys">
-					{own.map((option) => (
-						<option key={option.id} value={ownModelKey(option.id)}>
-							{option.label}
-						</option>
-					))}
-				</optgroup>
-			)}
-		</Picker>
+			onChange={onChange}
+			options={options}
+		/>
 	);
 }
 
-export function ReasoningPicker({ value, onChange }: Choice) {
+/**
+ * Only the values the model takes are offered, by their own names. A choice it does not take
+ * shows as the nearest one it does. A model that takes none gets no picker; the choice is kept
+ * for the next model.
+ */
+export function ReasoningPicker({ value, onChange, levels = null }: Choice & { levels?: string[] | null }) {
+	if (levels && levels.length === 0) return <input type="hidden" name="reasoning" value={value} />;
+	const options = levels ?? REASONING_OPTIONS.map((option) => option.id);
+	const shown = closestChoice(value, options) ?? value;
 	return (
 		<Picker
 			icon="think"
 			hint="How hard it thinks. More costs more."
 			name="reasoning"
-			aria-label="Reasoning level"
-			value={value}
-			onChange={(event) => onChange(event.target.value)}
-		>
-			{REASONING_OPTIONS.map((option) => (
-				<option key={option.id} value={option.id}>
-					{option.label}
-				</option>
-			))}
-		</Picker>
+			aria-label="Thinking"
+			value={shown}
+			onChange={onChange}
+			options={options.map((option) => ({ value: option, label: choiceLabel(option) }))}
+		/>
 	);
 }
 
