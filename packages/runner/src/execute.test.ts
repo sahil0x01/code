@@ -22,7 +22,9 @@ import {
 	creditBalance,
 	creditEntry,
 	addProjectSkill,
+	getProjectContext,
 	listProjectSkills,
+	saveProjectContext,
 } from "@prefill/db";
 import { connect, Fixtures } from "@prefill/db/testing";
 import {
@@ -124,6 +126,7 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 			driver: spy,
 			image,
 			createModel: () => model,
+			checkBeforeFinish: false,
 			githubToken: async () => "unused-token",
 			decryptEnvValue: (projectId, name, stored) => decryptEnvValue(key, projectId, name, stored),
 			author,
@@ -316,6 +319,44 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		expect((await remote.git(`show --stat --format= ${first.branch}`)).stdout).not.toContain("skills");
 	});
 
+	it("tells the agent the project's notes, and lets it update them for the next chat", async () => {
+		const first = await setup({ message: "Add a login page" });
+		await saveProjectContext(db, first.projectId, "## Plan\n\n- Login first, then billing.", 0);
+		const model = new MockLanguageModelV4({
+			doGenerate: [
+				toolCalls({ name: "write", input: { path: "login.txt", content: "login\n" } }),
+				toolCalls({ name: "update_context", input: { section: "status", content: "Login page added." } }),
+				answer("Added the login page."),
+			],
+		});
+
+		expect(await executeRun(deps(model, { checkBeforeFinish: false }), first.runId)).toMatchObject({ status: "succeeded" });
+
+		const prompt = systemPrompt(model);
+		expect(prompt).toContain("<project_notes>");
+		expect(prompt).toContain("Login first, then billing.");
+		expect(prompt).toContain("update_context");
+		const notes = await getProjectContext(db, first.projectId);
+		expect(notes.updatedBy).toBe("agent");
+		expect(notes.content).toContain("Login first, then billing.");
+		expect(notes.content).toContain("Login page added.");
+
+		// The next run starts from what the agent wrote.
+		const next = await followUp(first.userId, first.chatId, "What is left?");
+		const again = new MockLanguageModelV4({ doGenerate: [answer("Billing.")] });
+		await executeRun(deps(again), next.runId);
+		expect(systemPrompt(again)).toContain("Login page added.");
+	});
+
+	it("does not let a planning run change the notes", async () => {
+		const first = await setup({ message: "Plan it" });
+		await db.update(runTable).set({ planOnly: true }).where(eq(runTable.id, first.runId));
+		const model = new MockLanguageModelV4({ doGenerate: [answer("Plan.")] });
+		await executeRun(deps(model), first.runId);
+		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name)).not.toContain("update_context");
+		expect(systemPrompt(model)).not.toContain("update_context");
+	});
+
 	it("attaches a mentioned file, and reviews the whole branch without changing it", async () => {
 		const first = await setup({ message: "Add notes, see @README.md" });
 		const writing = new MockLanguageModelV4({
@@ -336,7 +377,7 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 
 		expect(await executeRun(deps(model), next.runId)).toMatchObject({ status: "succeeded" });
 
-		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["grep", "list", "read", "task"]);
+		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["glob", "grep", "list", "read", "task"]);
 		// The helper sees what an earlier run changed.
 		expect(JSON.stringify(model.doGenerateCalls[1]?.prompt)).toContain("from run one");
 		expect((await remote.git(`rev-parse ${first.branch}`)).stdout).toBe(before);
@@ -1084,6 +1125,16 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 			doGenerate: [toolCalls({ name: "write", input: { path, content } }), answer("done")],
 		});
 
+	// The agent must read a file that exists before it replaces it, as it does in a real run.
+	const rewrites = (path: string, content: string) =>
+		new MockLanguageModelV4({
+			doGenerate: [
+				toolCalls({ name: "read", input: { path } }),
+				toolCalls({ name: "write", input: { path, content } }),
+				answer("done"),
+			],
+		});
+
 	it("merges a base that moved on without asking the model, when nothing conflicts", async () => {
 		const { userId, chatId, runId, branch } = await setup();
 		await executeRun(deps(writes("chat-only.txt", "mine\n")), runId);
@@ -1106,7 +1157,7 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		const { userId, chatId, runId, branch } = await setup();
 		await executeRun(deps(writes(file, "mine\n")), runId);
 		await moveMain(file, "theirs");
-		const model = writes(file, resolution);
+		const model = rewrites(file, resolution);
 
 		const result = await executeRun(deps(model), await updateFromBase(userId, chatId));
 
@@ -1150,7 +1201,7 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		const result = await executeRun(deps(model), runId);
 
 		expect(result).toMatchObject({ status: "succeeded" });
-		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["grep", "list", "read", "task"]);
+		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["glob", "grep", "list", "read", "task"]);
 		expect((await remote.git(`rev-parse --verify ${branch}`)).exitCode).not.toBe(0);
 		expect((await listMessages(db, userId, chatId)).at(-1)?.content).toBe("Plan: edit README.md.");
 		expect((await getChatForUser(db, userId, chatId))?.workingBranch).toBeNull();

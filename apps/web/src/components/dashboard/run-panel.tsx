@@ -143,6 +143,7 @@ export function RunPanel({
 				runId={run.id}
 				active={active}
 				running={run.status === "running"}
+				startedAt={run.startedAt}
 				steps={steps}
 				summary={
 					<>

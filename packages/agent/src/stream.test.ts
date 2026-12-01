@@ -28,7 +28,7 @@ describe.skipIf(!hasDocker)("streamed agent runs", () => {
 		});
 		const seen: AgentDelta[] = [];
 
-		const run = await runAgent({ model, sandbox, messages, onDelta: (delta) => seen.push(delta) });
+		const run = await runAgent({ model, sandbox, messages, onDelta: (delta) => seen.push(delta), checkBeforeFinish: false });
 
 		expect(run).toMatchObject({ text: "Wrote the note.", stoppedBy: "completed" });
 		expect(run.steps).toHaveLength(2);

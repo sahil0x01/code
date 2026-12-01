@@ -5,12 +5,13 @@ import type { AgentStep, RunAgentOptions } from "./agent";
 import { ToolError } from "./errors";
 import { readWithGuidance } from "./guidance";
 import { headAndTail, shellQuote } from "./shell";
+import { globTool } from "./tools/glob";
 import { grepTool } from "./tools/grep";
 import { listTool } from "./tools/list";
 import { readTool } from "./tools/read";
 
-const MAX_STEPS = 20;
-const MAX_CALLS = 8;
+const MAX_STEPS = 30;
+const MAX_CALLS = 12;
 const MAX_REPORT_CHARS = 20_000;
 const MAX_DIFF_CHARS = 60_000;
 
@@ -57,7 +58,8 @@ export function taskTool(options: TaskOptions) {
 			"Use `search` to find things across many files, `research` to understand code or a dependency, " +
 			"`plan` before a large change, and `review` to check your changes before you finish (the diff " +
 			"is given to it). The helper has not seen this conversation, so the prompt must say everything " +
-			"it needs. Only its final report comes back. Do small lookups yourself.",
+			"it needs. Only its final report comes back. Do small lookups yourself. Several helpers called in " +
+			"one reply run at the same time, so send independent jobs together.",
 		inputSchema: z.object({
 			kind: z.enum(["search", "research", "review", "plan"]),
 			prompt: z
@@ -80,6 +82,7 @@ export function taskTool(options: TaskOptions) {
 			const reading = {
 				list: listTool(options.sandbox),
 				grep: grepTool(options.sandbox),
+				glob: globTool(options.sandbox),
 				read: readWithGuidance(readTool(options.sandbox), options.sandbox).read,
 			} satisfies ToolSet;
 			let broken = false;

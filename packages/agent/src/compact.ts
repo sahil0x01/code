@@ -58,6 +58,7 @@ export function compacted(
 	summary: string,
 	lastStep: ModelMessage[],
 	sentSince: ModelMessage[] = [],
+	checklist = "",
 ): ModelMessage[] {
 	const asked = request ? headAndTail(textOf(request), MAX_REQUEST_CHARS) : "";
 	const later = sentSince.map((message) => headAndTail(textOf(message), MAX_MESSAGE_CHARS)).filter(Boolean);
@@ -70,6 +71,7 @@ export function compacted(
 				later.length > 0 &&
 					`<sent_during_the_work>\n${later.join("\n\n")}\n</sent_during_the_work>\nThese came after the request. Where they disagree with it, the later message wins.`,
 				`<notes>\n${summary}\n</notes>`,
+				checklist && `<your_checklist>\n${checklist}\n</your_checklist>\nThis is your own checklist from the todo tool. Keep it up to date.`,
 				"Carry on with the work. The files are as you left them; read a file again before editing it.",
 			]
 				.filter(Boolean)
@@ -82,4 +84,33 @@ export function compacted(
 function textOf(message: ModelMessage) {
 	if (typeof message.content === "string") return message.content;
 	return message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
+}
+
+/** Tools whose results are bulk text the model can fetch again. Edits and the like are kept. */
+const REFETCHABLE = new Set(["read", "grep", "glob", "list", "bash", "bash_output", "fetch_url", "web_search"]);
+const KEEP_RECENT = 4;
+const MIN_CLEARED_CHARS = 1_000;
+export const CLEARED = "[Old output cleared to save space. Run the command or read the file again if you need it.]";
+
+/**
+ * The messages with the output of old reads, searches and commands cleared. It costs
+ * nothing and loses little, so it comes before a summary. Null when there is nothing to clear.
+ */
+export function trimmed(messages: ModelMessage[]): ModelMessage[] | null {
+	const toolMessages = messages.flatMap((message, index) => (message.role === "tool" ? [index] : []));
+	const old = new Set(toolMessages.slice(0, Math.max(0, toolMessages.length - KEEP_RECENT)));
+	let changed = false;
+	const result = messages.map((message, index) => {
+		if (!old.has(index) || message.role !== "tool") return message;
+		return {
+			...message,
+			content: message.content.map((part) => {
+				if (part.type !== "tool-result" || !REFETCHABLE.has(part.toolName)) return part;
+				if (JSON.stringify(part.output ?? "").length < MIN_CLEARED_CHARS) return part;
+				changed = true;
+				return { ...part, output: { type: "text" as const, value: CLEARED } };
+			}),
+		};
+	});
+	return changed ? (result as ModelMessage[]) : null;
 }

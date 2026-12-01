@@ -48,7 +48,7 @@ describe.skipIf(!hasDocker)("runAgent", () => {
 			],
 		});
 
-		const result = await runAgent({ model, sandbox, messages: asks("Make hello.txt") });
+		const result = await runAgent({ model, sandbox, messages: asks("Make hello.txt"), checkBeforeFinish: false });
 
 		expect(result.stoppedBy).toBe("completed");
 		expect(result.text).toBe("Created hello.txt and checked it.");
@@ -77,11 +77,17 @@ describe.skipIf(!hasDocker)("runAgent", () => {
 		expect(prompt).toContain("second question");
 		expect(call?.tools?.map((tool) => tool.name).sort()).toEqual([
 			"bash",
+			"bash_kill",
+			"bash_output",
+			"bash_start",
 			"edit",
+			"glob",
 			"grep",
 			"list",
+			"multi_edit",
 			"read",
 			"task",
+			"todo",
 			"write",
 		]);
 	});
@@ -301,7 +307,7 @@ describe.skipIf(!hasDocker)("runAgent", () => {
 					answer("All done."),
 				],
 			});
-			const result = await runAgent({ model, sandbox, messages: asks("go") });
+			const result = await runAgent({ model, sandbox, messages: asks("go"), checkBeforeFinish: false });
 			const records = result.steps.map(toStepRecord);
 
 			expect(records.map((record) => record.stepIndex)).toEqual([0, 1, 2, 3]);

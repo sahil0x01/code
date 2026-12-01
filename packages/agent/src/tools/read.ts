@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ToolError } from "../errors";
 import { imageShelf } from "../image-shelf";
 import { pluralize, probePath } from "../shell";
+import type { FileState } from "./file-state";
 
 const DEFAULT_LIMIT = 2000;
 const MAX_LINE_CHARS = 2000;
@@ -17,7 +18,7 @@ const IMAGE_TYPES: Record<string, string> = {
 	webp: "image/webp",
 };
 
-export function readTool(sandbox: Sandbox, options: { images?: boolean } = {}) {
+export function readTool(sandbox: Sandbox, options: { images?: boolean; state?: FileState } = {}) {
 	const images = imageShelf();
 	return tool({
 		description:
@@ -61,6 +62,8 @@ export function readTool(sandbox: Sandbox, options: { images?: boolean } = {}) {
 			}
 
 			const text = new TextDecoder().decode(bytes);
+			// The whole file counts as seen, even when only a window of it is shown.
+			options.state?.saw(path, text);
 			if (text === "") return "(empty file)";
 
 			const lines = text.split("\n");

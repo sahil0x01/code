@@ -173,7 +173,7 @@ describe("task", () => {
 		});
 
 		expect(sent(model, 1)).toContain("+added line");
-		expect(model.doGenerateCalls[1]?.tools?.map((tool) => tool.name).sort()).toEqual(["grep", "list", "read"]);
+		expect(model.doGenerateCalls[1]?.tools?.map((tool) => tool.name).sort()).toEqual(["glob", "grep", "list", "read"]);
 		expect(String(result.steps[0]?.toolResults[0]?.output)).toBe("REPORT: one problem");
 		expect(sent(model, 3)).not.toContain("secret-reading.ts");
 		expect(spent).toHaveLength(2);
@@ -199,6 +199,6 @@ describe("task", () => {
 	it("is offered when planning too, where nothing can be changed", async () => {
 		const model = new MockLanguageModelV4({ doGenerate: [answer("Plan.")] });
 		await runAgent({ model, sandbox: fake().sandbox, messages: ask, readOnly: true });
-		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["grep", "list", "read", "task"]);
+		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["glob", "grep", "list", "read", "task"]);
 	});
 });

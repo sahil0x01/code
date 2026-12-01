@@ -103,6 +103,7 @@ describe.skipIf(!hasDocker)("executeRun with a recording", () => {
 			driver: new DockerDriver(),
 			image,
 			createModel: () => model,
+			checkBeforeFinish: false,
 			githubToken: async () => "unused",
 			decryptEnvValue: () => randomBytes(4).toString("hex"),
 			author: { name: "Prefill Code", email: "code@example.test" },

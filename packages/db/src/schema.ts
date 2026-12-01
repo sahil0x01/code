@@ -277,6 +277,23 @@ export const projectSkill = pgTable(
 	(t) => [unique("project_skill_project_name_unique").on(t.projectId, t.name)],
 );
 
+/**
+ * The project's shared notes: what it is, how it is built, where work stands and what is
+ * planned. Every chat's agent reads it at the start and updates it as it learns. The user
+ * can edit it on the project page. One document per project, so `version` guards edits
+ * made at the same time from two places.
+ */
+export const projectContext = pgTable("project_context", {
+	projectId: uuid("project_id")
+		.primaryKey()
+		.references(() => project.id, { onDelete: "cascade" }),
+	content: text("content").notNull().default(""),
+	version: integer("version").notNull().default(1),
+	// Who wrote it last: "user" or "agent".
+	updatedBy: text("updated_by").notNull().default("user"),
+	updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const chat = pgTable(
 	"chat",
 	{
