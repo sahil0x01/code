@@ -30,6 +30,8 @@ COPY packages/models packages/models
 COPY packages/secrets packages/secrets
 COPY packages/storage packages/storage
 COPY packages/pulls packages/pulls
+# Only for types: the agent's skill code names the sandbox's.
+COPY packages/sandbox packages/sandbox
 ARG NEXT_PUBLIC_APP_URL
 # Optional: error reports go to our own Bugsink (docs/error-tracking.md). Empty turns them off.
 ARG NEXT_PUBLIC_SENTRY_DSN=""
