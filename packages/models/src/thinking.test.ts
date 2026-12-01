@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogModels, lookupModel } from "./catalog";
+import { addressRoot, catalogModels, lookupModel } from "./catalog";
 import { callSettings } from "./model";
 import { choiceLabel, closestChoice, isChatModel, ownModelKey, parseOwnModelKey, thinkingChoices } from "./providers";
 
@@ -130,7 +130,18 @@ describe("catalog thinking and own addresses", () => {
 	it("knows an own address only when the catalog lists a provider there", async () => {
 		expect((await lookupModel("openai-compatible", "glm-9", fetcher, ADDRESS)).contextTokens).toBe(200_000);
 		expect((await lookupModel("openai-compatible", "glm-9", fetcher, "https://other.example/v1")).thinking).toBeNull();
-		expect((await lookupModel("openai-compatible", "claude-9", fetcher, ADDRESS)).thinking).toBeNull();
+		// Another API style of the same service (same host and base path) counts as the same place.
+		expect((await lookupModel("openai-compatible", "claude-9", fetcher, ADDRESS)).thinking).toEqual({
+			reasons: true,
+			toggle: false,
+			efforts: [],
+		});
+		// The address a user types may leave out the API name: "/inference/v1" for "/inference/openai/v1".
+		expect((await lookupModel("openai-compatible", "glm-9", fetcher, "https://zen.example/inference/v1")).contextTokens).toBe(
+			200_000,
+		);
+		// A different service on the same host is not the same place.
+		expect((await lookupModel("openai-compatible", "glm-9", fetcher, "https://zen.example/inference/go/v1")).thinking).toBeNull();
 		expect((await lookupModel("openai-compatible", "__proto__", fetcher, ADDRESS)).thinking).toBeNull();
 	});
 
@@ -169,5 +180,16 @@ describe("own model keys and chat models", () => {
 		for (const id of ["text-embedding-3-small", "qwen3-embedding-8b", "gpt-image-2", "whisper-1", "jev-decision", "gpt-live-1"]) {
 			expect(isChatModel({ id, tools: null })).toBe(false);
 		}
+	});
+});
+
+describe("addressRoot", () => {
+	it("drops the version and API-style ending, and keeps services apart", () => {
+		expect(addressRoot("https://opencode.ai/inference/go/v1")).toBe("opencode.ai/inference/go");
+		expect(addressRoot("https://opencode.ai/inference/go/openai/v1/")).toBe("opencode.ai/inference/go");
+		expect(addressRoot("https://opencode.ai/inference/go/google/v1beta")).toBe("opencode.ai/inference/go");
+		expect(addressRoot("https://opencode.ai/inference/openai/v1")).toBe("opencode.ai/inference");
+		expect(addressRoot("https://openrouter.ai/api/v1")).toBe("openrouter.ai/api");
+		expect(addressRoot("not an address")).toBeNull();
 	});
 });

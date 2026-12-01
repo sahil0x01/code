@@ -228,10 +228,16 @@ input[type="radio"] {
   color: var(--accent-foreground);
 }
 
-/* A solid ring in the focus colour, held off the control by a gap so it reads against the pixel edges. */
-:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+/*
+ * A solid ring in the focus colour, held off the control by a gap so it reads against the pixel
+ * edges. In the base layer, so a control inside a framed box (the composer's text) can opt out
+ * with `outline-none` and let the box show focus instead.
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -202,9 +202,8 @@ export function SelectMenu({
 						aria-label={aria["aria-label"]}
 						tabIndex={-1}
 						aria-activedescendant={shown[active] ? `${listId}-${active}` : undefined}
-						className="max-h-72 overflow-y-auto py-1"
-						// The highlighted option shows where focus is; the global dashed outline would frame the whole list.
-						style={{ outline: "none" }}
+						// The highlighted option shows where focus is, so the list itself has no ring.
+						className="max-h-72 overflow-y-auto py-1 outline-none"
 					>
 						{shown.length === 0 && <li className="px-3 py-2 font-mono text-xs text-subtle">Nothing matches.</li>}
 						{shown.map((option, index) => {

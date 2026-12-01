@@ -22,7 +22,6 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Busy } from "@/components/ui/loading";
 import { SelectMenu } from "@/components/ui/select-menu";
 import { buttonClass, field } from "@/components/ui/styles";
-import { Switch } from "@/components/ui/switch";
 import { Tooltip } from "@/components/ui/tooltip";
 import { relativeTime } from "@/lib/time";
 import { SettingsTopic } from "./section";
@@ -79,6 +78,7 @@ function ThinkingCells({ provider, model }: { provider: ProviderId; model: Conne
 /** Small marks for what is not known about a model. */
 function Flags({ model }: { model: ConnectionModel }) {
 	const flags = [
+		model.inputs?.includes("image") && { text: "images", hint: "Reads images you attach, and screenshots of your app." },
 		model.tools === null && { text: "tools?", hint: "Not confirmed to call tools. A run fails at its first step if it cannot." },
 		!model.price && { text: "$?", hint: "Price unknown: runs show token counts, and the dollar limit does not apply." },
 		model.contextTokens !== null &&
@@ -325,7 +325,6 @@ function AddConnection({
 			</div>
 			{provider === "openai-compatible" &&
 				input("baseUrl", "Address", { type: "url", required: true, placeholder: "https://openrouter.ai/api/v1" })}
-			{provider === "openai-compatible" && <Switch name="readsImages" label="Models at this address can read images" />}
 			{input("apiKey", "API key", { type: "password", required: true, minLength: 8, maxLength: 500 })}
 			{input("label", "Name (optional)", { maxLength: 60, placeholder: "Shown above its models in the chat" })}
 			<Disclosure summary={<span className={caption}>More options</span>}>

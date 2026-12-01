@@ -134,18 +134,22 @@ export function IconButton({
 	icon: IconName;
 	label: string;
 	hint: string;
-	tone?: "primary" | "secondary";
+	/** "flat" sits with the pickers in the toolbar; the others are the bevelled send and stop. */
+	tone?: "primary" | "secondary" | "flat";
 	busy?: boolean;
 }) {
+	const look = {
+		primary: "pixel pressable bg-accent text-accent-foreground disabled:bg-surface-2 disabled:text-subtle",
+		secondary: "pixel pressable bg-surface-2 text-foreground disabled:text-subtle",
+		flat: "text-muted hover:bg-surface-2 hover:text-foreground disabled:text-subtle",
+	}[tone];
 	return (
-		<Tooltip hint={hint} align="end">
+		<Tooltip hint={hint} align={tone === "flat" ? "start" : "end"}>
 			<button
 				{...button}
 				aria-label={label}
 				aria-busy={busy}
-				className={`pixel pressable inline-flex size-8 items-center justify-center disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle ${
-					tone === "primary" ? "bg-accent text-accent-foreground" : "bg-surface-2 text-foreground"
-				}`}
+				className={`inline-flex size-8 shrink-0 items-center justify-center disabled:cursor-not-allowed ${look}`}
 			>
 				{busy ? <Spinner /> : <PixelIcon name={icon} />}
 			</button>
