@@ -46,6 +46,24 @@ async function isBaseUpdate(client: MergeClient, repo: Repo, head: string, appro
 	return compared.data.status === "ahead" || compared.data.status === "identical";
 }
 
+/**
+ * Asks the agent to fix failed checks before a merge. The first line doubles as the fix
+ * commit's title, so it is a title, not an instruction. A live run (2026-12-01) passed a
+ * check by moving the forbidden text where the check does not look, so the rules name that,
+ * and a conflict with what the user asked for ends the run with an explanation instead.
+ */
+export const FIX_CHECKS_INTRO = [
+	"Fix the failed checks before merging",
+	"Find why each check fails and fix that cause. A check must pass because the problem is gone, not because it can no longer see it. Do not:",
+	[
+		"- skip, weaken or delete a test, or change what a check reads or how it runs",
+		"- move the failing code or text somewhere the check does not look, or special-case the check",
+		"- edit files in .github/workflows, because that change cannot be pushed",
+	].join("\n"),
+	"A test that checks old behaviour this chat was asked to change may be updated to the new behaviour; say so in your reply.",
+	"If a check enforces a rule that what this chat asked for breaks (for example a lint rule, a policy or a forbidden word), or the failure can only be fixed in one of the ways above, change nothing. Say which check fails, why, and what the user can decide, then stop.",
+].join("\n\n");
+
 /** A failure report cut to size, keeping its title and the end of the log, where the error is. */
 function shorten(text: string, size: number) {
 	return text.length <= size ? text : `${text.slice(0, 600)}\n...\n${text.slice(-(size - 605))}`;
@@ -96,7 +114,9 @@ export async function stepMerge(deps: MergeDeps, chatId: string): Promise<MergeO
 	const settling = fixRun?.finishedAt ? now - fixRun.finishedAt.getTime() < SETTLE_MS : false;
 	const fix = async (problem: string, content: string, updateBase = false): Promise<MergeOutcome> => {
 		if (fixRun && head === merge.fixHead) {
-			return settling ? "waiting" : stop(`Not merged: the agent made no change, and ${problem}.`);
+			return settling
+				? "waiting"
+				: stop(`Not merged: the agent made no change, and ${problem}. Its reply in the chat says why.`);
 		}
 		if (merge.fixes >= MAX_FIXES) return stop(`Not merged: ${problem} after ${MAX_FIXES} fix runs.`);
 		const queued = await queueMergeFix(deps.db, {
@@ -143,9 +163,7 @@ export async function stepMerge(deps: MergeDeps, chatId: string): Promise<MergeO
 			if (report) reports.push(report);
 		}
 		if (reports.length === 0) return "waiting";
-		const intro =
-			"Before merging: fix the failed checks. Do not skip or weaken a test to make it pass. " +
-			"Do not edit files in .github/workflows, because that change cannot be pushed.";
+		const intro = FIX_CHECKS_INTRO;
 		const room = Math.floor((MAX_MESSAGE_LENGTH - intro.length) / reports.length) - 2;
 		return fix("checks still fail", [intro, ...reports.map((report) => shorten(report, room))].join("\n\n"));
 	}

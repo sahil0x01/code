@@ -193,6 +193,11 @@ describe("merging", () => {
 		expect(content).not.toContain("an old runtime");
 		expect(content).toContain(".github/workflows");
 		expect(content.length).toBeLessThanOrEqual(20_000);
+		// The first line becomes the fix commit's title.
+		expect(content.split("\n")[0]).toBe("Fix the failed checks before merging");
+		// Hiding the problem from the check is named, and a conflict with the request ends the run.
+		expect(content).toContain("somewhere the check does not look");
+		expect(content).toContain("change nothing");
 		// Nothing happens while the run works.
 		expect(await stepMerge(deps, chatId)).toBe("idle");
 
@@ -240,6 +245,7 @@ describe("merging", () => {
 		wait(3);
 		expect(await stepMerge(deps, chatId)).toBe("stopped");
 		expect((await chatOf(userId, chatId)).mergeNote).toContain("made no change");
+		expect((await chatOf(userId, chatId)).mergeNote).toContain("Its reply in the chat says why");
 	});
 
 	it("does not take a fix without checks yet as passing", async () => {
