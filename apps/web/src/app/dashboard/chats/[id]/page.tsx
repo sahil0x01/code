@@ -7,7 +7,9 @@ import {
 	listRuns,
 	getModelSource,
 	listConnections,
+	listProjectSkills,
 } from "@prefill/db";
+import { readSuggestion, SUGGEST_SKILL, type SkillSuggestion } from "@prefill/agent/skill-format";
 import { isImage } from "@prefill/models/media";
 import { isOwnModelKey } from "@prefill/models/providers";
 import Link from "next/link";
@@ -23,6 +25,7 @@ import { MarkSeen } from "@/components/dashboard/mark-seen";
 import { Markdown } from "@/components/dashboard/markdown";
 import { PullBar } from "@/components/dashboard/pull-bar";
 import { RunPanel } from "@/components/dashboard/run-panel";
+import { SkillSuggestions } from "@/components/dashboard/skill-suggestions";
 import { Disclosure } from "@/components/ui/disclosure";
 import { buttonClass } from "@/components/ui/styles";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -138,13 +141,14 @@ export default async function ChatPage({
 	const chat = await getChatForUser(db, session.user.id, id);
 	if (!chat) notFound();
 
-	const [messages, runs, overlaps, connections, attached, source] = await Promise.all([
+	const [messages, runs, overlaps, connections, attached, source, projectSkills] = await Promise.all([
 		listMessages(db, session.user.id, chat.id),
 		listRuns(db, session.user.id, chat.id),
 		listOverlaps(db, session.user.id, chat.id),
 		listConnections(db, session.user.id),
 		listAttachments(db, session.user.id, chat.id),
 		getModelSource(db, session.user.id),
+		listProjectSkills(db, chat.projectId),
 	]);
 	const activity = await listRunActivity(
 		db,
@@ -155,6 +159,19 @@ export default async function ChatPage({
 	const runByMessage = new Map(runs.map((run) => [run.messageId, run] as const));
 	const runIds = new Set(runs.map((run) => run.id));
 	const stepsByRun = Map.groupBy(activity, (step) => step.runId);
+	// Skills the agent offered, shown under its reply with a button to add each.
+	const suggestionsByRun = new Map<string, SkillSuggestion[]>();
+	for (const step of activity) {
+		for (const call of step.calls.filter((c) => c.name === SUGGEST_SKILL)) {
+			const result = step.results.find((r) => r.id === call.id);
+			const suggestion = result && !result.isError ? readSuggestion(result.preview) : null;
+			if (!suggestion) continue;
+			const list = suggestionsByRun.get(step.runId) ?? [];
+			if (!list.some((s) => s.repo === suggestion.repo && s.path === suggestion.path)) list.push(suggestion);
+			suggestionsByRun.set(step.runId, list);
+		}
+	}
+	const addedSkills = projectSkills.map((skill) => skill.name);
 	const answersByRun = Map.groupBy(
 		messages.filter((message) => message.runId !== null && runIds.has(message.runId)),
 		(message) => message.runId,
@@ -288,6 +305,14 @@ export default async function ChatPage({
 											(answersByRun.get(run.id) ?? []).map((answer) => (
 												<MessageView key={answer.id} message={answer} />
 											))}
+										{run && (
+											<SkillSuggestions
+												projectId={chat.projectId}
+												chatId={chat.id}
+												suggestions={suggestionsByRun.get(run.id) ?? []}
+												added={addedSkills}
+											/>
+										)}
 									</li>
 								);
 							})}

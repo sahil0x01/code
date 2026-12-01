@@ -10,6 +10,8 @@ export type FileList = {
 	files: string[];
 	/** Folder names of the repository's skills, usable as commands. */
 	skills: string[];
+	/** Skills added to the project, also usable as commands. A repository's skill of a name wins. */
+	addedSkills?: string[];
 	/** The repository has more paths than are listed. */
 	partial: boolean;
 	/** Each file's content ID and size in bytes. The ID changes only when the content does. */

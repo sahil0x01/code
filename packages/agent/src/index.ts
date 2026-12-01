@@ -13,8 +13,9 @@ export { experimental_createSteering as createSteering, type Experimental_Steeri
 export { ToolError } from "./errors";
 export { foldersAbove } from "./guidance";
 export { imageShelf } from "./image-shelf";
-export { readSkills, type Skill, skillInstructions } from "./skills";
+export { ADDED_SKILLS_DIR, readSkills, type Skill, skillInstructions, writeAddedSkills } from "./skills";
 export { withFallback } from "./fallback";
+export { MAX_SUGGESTIONS, type SkillDirectory, skillTools, type SkillToolsOptions } from "./tools/skills";
 export { webTools, type WebToolsOptions } from "./tools/web";
 export {
 	parallelWeb,

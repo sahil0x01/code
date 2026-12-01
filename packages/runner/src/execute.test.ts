@@ -21,6 +21,8 @@ import {
 	sweepStaleRuns,
 	creditBalance,
 	creditEntry,
+	addProjectSkill,
+	listProjectSkills,
 } from "@prefill/db";
 import { connect, Fixtures } from "@prefill/db/testing";
 import {
@@ -33,6 +35,7 @@ import {
 	type Sandbox,
 	SandboxCapacityError,
 	type SandboxDriver,
+	SandboxError,
 } from "@prefill/sandbox";
 import { decryptEnvValue, encryptEnvValue } from "@prefill/secrets";
 import type { LanguageModel } from "ai";
@@ -272,6 +275,47 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		expect(row).toMatchObject({ inputTokens: 400, outputTokens: 80 });
 	});
 
+	it("gives the agent the project's added skills, callable by name, and never commits them", async () => {
+		const first = await setup({ message: "/deploy to staging" });
+		const text = "---\nname: deploy\ndescription: How to deploy\n---\nRun ./scripts/go.sh";
+		await addProjectSkill(db, first.projectId, {
+			name: "deploy",
+			description: "How to deploy",
+			repo: "acme/tools",
+			path: "skills/deploy",
+			ref: null,
+			commitSha: "c0ffee",
+			files: [
+				{ path: "SKILL.md", content: Buffer.from(text).toString("base64") },
+				{ path: "scripts/go.sh", content: Buffer.from("echo go\n").toString("base64") },
+			],
+			bytes: text.length + 8,
+		});
+		const model = new MockLanguageModelV4({
+			doGenerate: [
+				toolCalls(
+					{ name: "read", input: { path: "/tmp/prefill-skills/deploy/SKILL.md" } },
+					{ name: "bash", input: { command: "sh /tmp/prefill-skills/deploy/scripts/go.sh" } },
+					{ name: "write", input: { path: "notes.txt", content: "deployed\n" } },
+				),
+				answer("Deployed."),
+			],
+		});
+
+		expect(await executeRun(deps(model), first.runId)).toMatchObject({ status: "succeeded" });
+
+		expect(systemPrompt(model)).toContain("deploy (/tmp/prefill-skills/deploy/SKILL.md): How to deploy");
+		const asked = JSON.stringify(model.doGenerateCalls[0]?.prompt.at(-1));
+		expect(asked).toContain('Use the skill \\"deploy\\": read /tmp/prefill-skills/deploy/SKILL.md first');
+		const [step] = await listRunSteps(db, first.userId, first.runId);
+		expect(step?.toolResults.map((result) => result.output).join("\n")).toContain("Run ./scripts/go.sh");
+		expect(step?.toolResults[1]?.output).toContain("go");
+		expect((await remote.git(`ls-tree -r --name-only ${first.branch}`)).stdout.trim().split("\n")).not.toContain(
+			"SKILL.md",
+		);
+		expect((await remote.git(`show --stat --format= ${first.branch}`)).stdout).not.toContain("skills");
+	});
+
 	it("attaches a mentioned file, and reviews the whole branch without changing it", async () => {
 		const first = await setup({ message: "Add notes, see @README.md" });
 		const writing = new MockLanguageModelV4({
@@ -350,6 +394,38 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 			expect(result).toMatchObject({ status: "failed" });
 			const [row] = await listRuns(db, userId, chatId);
 			expect(row?.error).toBe("Your provider rejected the API key.");
+		});
+
+		it("says the sandbox failed, not the model, when the sandbox stops answering", async () => {
+			const { userId, chatId, runId } = await ownRun();
+			// A sandbox whose file writes time out, as Agent37's gateway did in production.
+			const flaky: SandboxDriver = {
+				name: "flaky",
+				async create(options) {
+					const box = await docker.create(options);
+					return Object.create(box, {
+						writeFile: {
+							value: async (path: string, content: string | Uint8Array) => {
+								if (path.endsWith("notes.txt")) throw new SandboxError("Agent37 refused the request (504 upstream_timeout): Gateway Timeout");
+								return box.writeFile(path, content);
+							},
+						},
+					}) as Sandbox;
+				},
+			};
+			const model = new MockLanguageModelV4({
+				doGenerate: [toolCalls({ name: "write", input: { path: "notes.txt", content: "hi\n" } }), answer("Done.")],
+			});
+
+			const result = await executeRun(
+				deps(model, { createModel: neverOurs, ownModel: own(model), driver: flaky }),
+				runId,
+			);
+			expect(result).toMatchObject({ status: "failed" });
+			const [row] = await listRuns(db, userId, chatId);
+			expect(row?.error).toBe(
+				"The sandbox stopped answering, so the run could not go on: Agent37 refused the request (504 upstream_timeout): Gateway Timeout",
+			);
 		});
 
 		it("fails when the model cannot be loaded, without starting a sandbox", async () => {
@@ -867,6 +943,55 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		expect(offered).toContain("read");
 		expect(offered).not.toContain("web_search");
 		expect(systemPrompt(model)).not.toContain("web_search");
+	});
+
+	it("finds a skill on skills.sh and offers it, without adding it, only when the web is allowed", async () => {
+		const { userId, projectId, runId } = await setup({ message: "Find a skill for deploying" });
+		const looked: { project: string; skill: string | undefined }[] = [];
+		const skillDirectory: RunnerDeps["skillDirectory"] = {
+			search: async () => [{ id: "acme/tools/deploy", name: "deploy", installs: 42 }],
+			look: async (where, source) => {
+				looked.push({ project: where.fullName, skill: source.skill });
+				return {
+					ok: true,
+					skill: {
+						name: "deploy",
+						description: "Ship it safely.",
+						repo: source.repo,
+						path: "skills/deploy",
+						ref: null,
+						commitSha: "c1",
+						files: [{ path: "SKILL.md", content: "" }],
+						bytes: 1,
+					},
+				};
+			},
+		};
+		const model = new MockLanguageModelV4({
+			doGenerate: [
+				toolCalls({ name: "find_skills", input: { query: "deploy" } }),
+				toolCalls({ name: "suggest_skill", input: { skill: "acme/tools/deploy", why: "It deploys." } }),
+				answer("Add /deploy if you want it."),
+			],
+		});
+
+		expect(await executeRun(deps(model, { skillDirectory }), runId)).toMatchObject({ status: "succeeded" });
+		expect(systemPrompt(model)).toContain("find_skills");
+		// Checked with the project's own GitHub access.
+		expect(looked).toEqual([{ project: expect.stringMatching(/^[^/]+\/[^/]+$/), skill: "deploy" }]);
+		const steps = await listRunSteps(db, userId, runId);
+		expect(steps[0]?.toolResults[0]?.output).toContain("1. acme/tools/deploy · 42 installs");
+		expect(steps[1]?.toolResults[0]?.output).toMatch(/^Suggested skill: \{"name":"deploy"/);
+		// Suggesting never adds: the user does that.
+		expect(await listProjectSkills(db, projectId)).toEqual([]);
+
+		const off = await setup();
+		await db.update(project).set({ webAccess: false }).where(eq(project.id, off.projectId));
+		const quiet = new MockLanguageModelV4({ doGenerate: [answer("Done.")] });
+		await executeRun(deps(quiet, { skillDirectory }), off.runId);
+		const offered = quiet.doGenerateCalls[0]?.tools?.map((tool) => tool.name) ?? [];
+		expect(offered).not.toContain("find_skills");
+		expect(systemPrompt(quiet)).not.toContain("find_skills");
 	});
 
 	it("stops when the user's credits run out, and charges what was used", async () => {

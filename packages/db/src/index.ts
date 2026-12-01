@@ -24,4 +24,5 @@ export * from "./projects";
 export * from "./recordings";
 export * from "./runs";
 export * from "./schema";
+export * from "./skills";
 export * from "./stats";

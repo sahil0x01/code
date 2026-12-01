@@ -102,6 +102,51 @@ describe("Agent37Driver requests", () => {
 		expect(calls).toBe(2);
 	});
 
+	it("writes a file again from the start, into a new part file, after a gateway timeout", async () => {
+		const commands: string[] = [];
+		let calls = 0;
+		const { driver } = service((command) => {
+			commands.push(command);
+			// The first is the workdir; the third, the first try's move into place.
+			return ++calls === 3 ? reply(504, { error: { code: "upstream_timeout", message: "Gateway Timeout" } }) : ok();
+		});
+		const sandbox = await driver.create();
+
+		await sandbox.writeFile("a.txt", "hi");
+
+		const parts = commands.slice(1).map((command) => /\/tmp\/\.pf-write-[0-9a-f]+/.exec(command)?.[0]);
+		expect(parts).toHaveLength(4);
+		expect(parts[0]).toBe(parts[1]);
+		expect(parts[2]).toBe(parts[3]);
+		expect(parts[2]).not.toBe(parts[0]);
+	});
+
+	it("reads again after a gateway timeout, but gives up after a few", async () => {
+		let calls = 0;
+		const { driver } = service((command) => {
+			calls++;
+			if (command.startsWith("mkdir")) return ok();
+			if (calls === 2) return reply(504, { error: { code: "upstream_timeout" } });
+			return reply(200, { exit_code: 0, stdout: command.startsWith("wc") ? "2" : "aGk=", stderr: "", truncated: false });
+		});
+		const sandbox = await driver.create();
+		expect(Buffer.from(await sandbox.readFile("a.txt")).toString()).toBe("hi");
+
+		const down = service((command) => (command.startsWith("mkdir") ? ok() : reply(504, { error: "upstream_timeout" })));
+		const box = await down.driver.create();
+		await expect(box.readFile("a.txt")).rejects.toThrow("504");
+		// One try and two more.
+		expect(down.sent.filter((request) => request.url.endsWith("/exec"))).toHaveLength(4);
+	});
+
+	it("does not repeat a command after a gateway timeout", async () => {
+		let calls = 0;
+		const { driver } = service(() => (++calls === 1 ? ok() : reply(504, { error: "upstream_timeout" })));
+		const sandbox = await driver.create();
+		await expect(sandbox.exec("make")).rejects.toThrow("504");
+		expect(calls).toBe(2);
+	});
+
 	it("deletes only our own old sandboxes", async () => {
 		const deleted: string[] = [];
 		const now = 10_000_000;

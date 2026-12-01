@@ -247,6 +247,36 @@ export const projectEnvVar = pgTable(
 	],
 );
 
+/** A file of an added skill. `content` is base64, so any file survives the round trip. */
+export type SkillFile = { path: string; content: string };
+
+/**
+ * A skill added to a project from a GitHub repository (usually found on skills.sh). Saved as
+ * a copy at one commit, so the repository cannot change what runs are told until it is updated.
+ */
+export const projectSkill = pgTable(
+	"project_skill",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => project.id, { onDelete: "cascade" }),
+		name: text("name").notNull(),
+		description: text("description").notNull(),
+		// Where it came from: "owner/repo", the skill's folder in it ("" for the root) and the
+		// branch or tag asked for (null for the default branch).
+		repo: text("repo").notNull(),
+		path: text("path").notNull(),
+		ref: text("ref"),
+		commitSha: text("commit_sha").notNull(),
+		files: jsonb("files").$type<SkillFile[]>().notNull(),
+		bytes: integer("bytes").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+	},
+	(t) => [unique("project_skill_project_name_unique").on(t.projectId, t.name)],
+);
+
 export const chat = pgTable(
 	"chat",
 	{

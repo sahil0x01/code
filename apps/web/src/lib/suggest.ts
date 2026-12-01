@@ -49,13 +49,20 @@ export function suggestFiles(files: readonly string[], query: string): Suggestio
 // The app carries this one out itself, so the agent never sees it.
 export const MERGE_COMMAND = "/merge";
 
-export function suggestCommands(skills: readonly string[], query: string, canMerge = false): Suggestion[] {
+export function suggestCommands(
+	skills: readonly string[],
+	query: string,
+	canMerge = false,
+	added: readonly string[] = [],
+): Suggestion[] {
 	const wanted = query.toLowerCase();
 	const known = new Set(COMMANDS.map((command) => command.name));
+	const skill = (hint: string) => (name: string) => ({ value: `/${name}`, hint });
 	return [
 		...(canMerge ? [{ value: MERGE_COMMAND, hint: "Merge the pull request, fixing what blocks it first" }] : []),
 		...COMMANDS.map((command) => ({ value: `/${command.name}`, hint: command.hint })),
-		...skills.filter((name) => !known.has(name)).map((name) => ({ value: `/${name}`, hint: "Skill in this repository" })),
+		...skills.filter((name) => !known.has(name)).map(skill("Skill in this repository")),
+		...added.filter((name) => !known.has(name) && !skills.includes(name)).map(skill("Skill added to this project")),
 	].filter((entry) => entry.value.slice(1).toLowerCase().startsWith(wanted));
 }
 
