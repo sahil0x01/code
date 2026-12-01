@@ -6,8 +6,10 @@ import {
 	type LanguageModel,
 	type ModelMessage,
 	type StepResult,
+	type Experimental_Steering as Steering,
 	ToolLoopAgent,
 	type ToolSet,
+	type UserModelMessage,
 } from "ai";
 import {
 	compacted,
@@ -101,6 +103,13 @@ export type RunAgentOptions = {
 	guidance?: string;
 	/** Model use outside the main steps: helpers and compaction. */
 	onSpend?: (step: AgentStep) => void | Promise<void>;
+	/**
+	 * Messages the user sends while the agent works. Each is read after the current step,
+	 * and one that comes as the agent finishes makes it carry on.
+	 */
+	steering?: Steering;
+	/** Messages the user sent during an earlier attempt of this run, read again after the request. */
+	steered?: UserModelMessage[];
 };
 
 function inputTokens(step: AgentStep) {
@@ -177,7 +186,7 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 	let compactedAt: number | undefined;
 	let compactionOff = false;
 	/** The history as one summary, or null to carry on with it as it is. */
-	async function compact(messages: ModelMessage[]) {
+	async function compact(messages: ModelMessage[], sentNow: UserModelMessage[]) {
 		try {
 			const result = await generateText({
 				model: options.model,
@@ -193,7 +202,13 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 			if (!summary) return null;
 			// The last step stays only when it is small enough not to fill the room just made.
 			const recent = steps.at(-1)?.response.messages ?? [];
-			return compacted(request, summary, estimateTokens(recent) < threshold / 3 ? recent : []);
+			// Steering read in earlier steps is kept word for word, like the request.
+			const sentBefore = [...(options.steered ?? []), ...steps.flatMap((step) => step.experimental_steeringMessages ?? [])];
+			return [
+				...compacted(request, summary, estimateTokens(recent) < threshold / 3 ? recent : [], sentBefore),
+				// Left out, the SDK would count these as never read.
+				...sentNow,
+			];
 		} catch (error) {
 			if (options.signal?.aborted) throw error;
 			console.warn("compaction failed", error instanceof Error ? error.name : "unknown");
@@ -219,7 +234,7 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 			({ steps }) => costOf(steps as AgentStep[]) >= limits.maxCost,
 			() => fatal !== undefined,
 		],
-		prepareStep: async ({ messages }) => {
+		prepareStep: async ({ messages, experimental_steeringMessages: sentNow = [] }) => {
 			const last = steps.at(-1);
 			// What the provider counted last time, plus the results added since.
 			const size = last
@@ -232,7 +247,7 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 				console.warn("compaction stopped: the context window is too small for it");
 				return {};
 			}
-			const shorter = await compact(messages);
+			const shorter = await compact(messages, sentNow);
 			if (!shorter) return {};
 			compactedAt = steps.length;
 			guided.forget();
@@ -256,9 +271,10 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 	let aborted = false;
 	try {
 		const call = {
-			messages: options.messages,
+			messages: [...options.messages, ...(options.steered ?? [])],
 			abortSignal: options.signal,
 			timeout: limits.timeoutMs,
+			experimental_steering: options.steering,
 		};
 		const { onDelta } = options;
 		if (!onDelta) {

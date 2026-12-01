@@ -387,8 +387,25 @@ export type RunContext = {
 		content: string;
 		attachments?: { name: string; mediaType: string; data: Buffer }[];
 	}[];
+	/** Messages this run already read while it worked, oldest first. A restarted attempt reads them again. */
+	steered: SteerMessage[];
 	envVars: { name: string; valueEncrypted: string }[];
 };
+
+/** A message the user sent to a running run. */
+export type SteerMessage = {
+	id: string;
+	content: string;
+	attachments?: { name: string; mediaType: string; data: Buffer }[];
+};
+
+async function withAttachments(db: Db, rows: { id: string; content: string }[]): Promise<SteerMessage[]> {
+	const files = await loadAttachments(db, rows.map((row) => row.id));
+	return rows.map((row) => {
+		const attached = files.filter((file) => file.messageId === row.id).map(({ messageId: _, ...file }) => file);
+		return attached.length > 0 ? { ...row, attachments: attached } : row;
+	});
+}
 
 // For the worker, which acts for the system rather than a signed-in user, so
 // nothing here is filtered by owner.
@@ -447,13 +464,81 @@ export async function loadRunContext(db: Db, runId: string): Promise<RunContext 
 		return attached.length > 0 ? { ...rest, attachments: attached } : rest;
 	});
 
+	const steered = await withAttachments(
+		db,
+		await db
+			.select({ id: message.id, content: message.content })
+			.from(message)
+			.where(eq(message.steeredRunId, runId))
+			.orderBy(asc(message.createdAt), asc(message.id)),
+	);
+
 	const envVars = await db
 		.select({ name: projectEnvVar.name, valueEncrypted: projectEnvVar.valueEncrypted })
 		.from(projectEnvVar)
 		.where(eq(projectEnvVar.projectId, row.project.id))
 		.orderBy(asc(projectEnvVar.name));
 
-	return { ...row, messages, envVars };
+	return { ...row, messages, steered, envVars };
+}
+
+/**
+ * Messages sent to steer this run that it has not read yet. Only those at the front of the
+ * chat's queue: a message waiting behind an ordinary follow-up keeps its place. None once
+ * the user asked to stop, or when this attempt is no longer the run's.
+ */
+export async function listSteering(db: Db, runId: string, attempt: number): Promise<SteerMessage[]> {
+	const [current] = await db
+		.select({ chatId: run.chatId })
+		.from(run)
+		.where(and(eq(run.id, runId), eq(run.status, "running"), eq(run.attempts, attempt), isNull(run.stopRequestedAt)));
+	if (!current) return [];
+	const queued = await db
+		.select({ steer: run.steer, id: message.id, content: message.content })
+		.from(run)
+		.innerJoin(message, eq(message.id, run.messageId))
+		.where(and(eq(run.chatId, current.chatId), eq(run.status, "queued")))
+		.orderBy(asc(run.createdAt), asc(run.id))
+		.limit(20);
+	const front = queued.findIndex((row) => !row.steer);
+	const steer = (front === -1 ? queued : queued.slice(0, front)).map(({ steer: _, ...row }) => row);
+	return withAttachments(db, steer);
+}
+
+/**
+ * The run read a steering message: it becomes part of the run and its own queued run goes,
+ * so it is not answered twice. False when this attempt no longer owns the run.
+ */
+export function markSteered(
+	db: Db,
+	input: { runId: string; attempt: number; messageId: string; stepIndex: number },
+) {
+	return db.transaction(async (tx) => {
+		const [current] = await tx
+			.select({ chatId: run.chatId })
+			.from(run)
+			.where(and(eq(run.id, input.runId), eq(run.status, "running"), eq(run.attempts, input.attempt)));
+		if (!current) return false;
+		// Chat first, then runs: the same order as a claim.
+		await tx.select({ id: chat.id }).from(chat).where(eq(chat.id, current.chatId)).for("update");
+		const moved = await tx
+			.update(message)
+			.set({ steeredRunId: input.runId, steeredStep: input.stepIndex })
+			.where(and(eq(message.id, input.messageId), eq(message.chatId, current.chatId)))
+			.returning({ id: message.id });
+		if (moved.length === 0) return false;
+		// Cancelled too: the agent has read it, so it was not called off in time.
+		await tx
+			.delete(run)
+			.where(
+				and(
+					eq(run.messageId, input.messageId),
+					eq(run.steer, true),
+					inArray(run.status, ["queued", "cancelled"]),
+				),
+			);
+		return true;
+	});
 }
 
 export async function setPullRequest(db: Db, chatId: string, pr: { number: number; url: string }) {

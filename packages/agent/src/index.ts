@@ -9,6 +9,7 @@ export {
 	runAgent,
 } from "./agent";
 export { compactionThreshold } from "./compact";
+export { experimental_createSteering as createSteering, type Experimental_Steering as Steering, type Experimental_SteeringOutcome as SteeringOutcome } from "ai";
 export { ToolError } from "./errors";
 export { foldersAbove } from "./guidance";
 export { imageShelf } from "./image-shelf";

@@ -15,7 +15,7 @@ import {
 	requestStop,
 	type SendResult,
 } from "@prefill/db";
-import { commandOptions } from "@prefill/agent/commands";
+import { commandOptions, parseMessage } from "@prefill/agent/commands";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -191,6 +191,10 @@ export async function sendMessage(
 		reasoning: formData.get("reasoning"),
 	});
 	if (!input.success) return inputError;
+	const steer = formData.get("intent") === "steer";
+	if (steer && (input.data.content === MERGE_COMMAND || parseMessage(input.data.content).commands.length > 0)) {
+		return { status: "error", message: "Commands can't steer a running agent. Send the message to queue it instead." };
+	}
 	if (input.data.content === MERGE_COMMAND) return merge(user.id, input.data.chatId);
 	const options = withCommands(input.data);
 	if (!options) return missingTask;
@@ -210,7 +214,7 @@ export async function sendMessage(
 			};
 		}
 
-		const result = await addMessage(db, { userId: user.id, ...options, attachments: files.attachments });
+		const result = await addMessage(db, { userId: user.id, ...options, attachments: files.attachments, steer });
 		if (!result.ok) return failure(result.reason);
 		await enqueueRun({ runId: result.runId, chatId: result.chatId });
 	} catch (error) {

@@ -81,6 +81,7 @@ export async function enqueueMessage(
 		reasoning?: ReasoningLevel;
 		modelLabel: string | null;
 		attachments?: NewAttachment[];
+		steer?: boolean;
 	},
 ) {
 	const msg = one(
@@ -112,6 +113,7 @@ export async function enqueueMessage(
 				updateBase: input.updateBase ?? false,
 				planOnly: input.planOnly ?? false,
 				reasoning: input.reasoning,
+				steer: input.steer ?? false,
 			})
 			.returning({ id: run.id }),
 	);
@@ -183,6 +185,8 @@ export function addMessage(
 		planOnly?: boolean;
 		reasoning?: ReasoningLevel;
 		attachments?: NewAttachment[];
+		/** Hand the message to the chat's running run, if there is one. */
+		steer?: boolean;
 	},
 ) {
 	return db.transaction(async (tx): Promise<SendResult> => {
@@ -204,11 +208,28 @@ export function addMessage(
 		) {
 			return { ok: false, reason: "queue_full" };
 		}
-		const picked = await modelFor(tx, input.userId, input.model);
+		// A steered message keeps the running run's settings: if it is read in time it is
+		// part of that run, and if not it runs next the same way.
+		const [running] = input.steer
+			? await tx
+					.select({
+						model: run.model,
+						reasoning: run.reasoning,
+						verify: run.verify,
+						planOnly: run.planOnly,
+					})
+					.from(run)
+					.where(and(eq(run.chatId, input.chatId), eq(run.status, "running")))
+					.limit(1)
+			: [];
+		const settings = running
+			? { ...running, updateBase: false, steer: true }
+			: { model: input.model, reasoning: input.reasoning, verify: input.verify, planOnly: input.planOnly, updateBase: input.updateBase, steer: false };
+		const picked = await modelFor(tx, input.userId, settings.model);
 		if (!picked.ok) return { ok: false, reason: picked.reason };
 		if ((await availableCredits(tx, input.userId)) <= 0) return { ok: false, reason: "no_credits" };
 
-		const ids = await enqueueMessage(tx, { ...input, modelLabel: picked.label });
+		const ids = await enqueueMessage(tx, { ...input, ...settings, modelLabel: picked.label });
 		await tx
 			.update(chat)
 			// A new instruction means new code, so a waiting merge is called off.
@@ -292,6 +313,8 @@ export function listMessages(db: Db, userId: string, chatId: string) {
 			role: message.role,
 			content: message.content,
 			runId: message.runId,
+			steeredRunId: message.steeredRunId,
+			steeredStep: message.steeredStep,
 			createdAt: message.createdAt,
 		})
 		.from(message)
@@ -316,6 +339,7 @@ export function listRuns(db: Db, userId: string, chatId: string) {
 			changedFiles: run.changedFiles,
 			verify: run.verify,
 			planOnly: run.planOnly,
+			steer: run.steer,
 			recording: run.recording,
 			verification: run.verification,
 			stopRequestedAt: run.stopRequestedAt,
