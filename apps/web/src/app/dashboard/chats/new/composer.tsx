@@ -74,7 +74,7 @@ export function Composer({ projects, initialProjectId, ownModels, source, initia
 					</button>
 				</p>
 			)}
-			<div onPaste={attachments.onPaste} className="pixel-inset flex flex-col bg-surface focus-within:bg-background focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-focus focus-within:outline-solid">
+			<div onPaste={attachments.onPaste} className="pixel-inset flex flex-col bg-surface focus-within:bg-background focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus focus-within:outline-solid">
 				<MessageBox
 					projectId={projectId}
 					branch={branch}
@@ -85,10 +85,10 @@ export function Composer({ projects, initialProjectId, ownModels, source, initia
 					onKeyDown={(event) => {
 						if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
 							event.preventDefault();
-							event.currentTarget.form?.requestSubmit();
+							// Empty sends nothing, rather than a browser warning bubble.
+							if (!pending && content.trim() !== "") event.currentTarget.form?.requestSubmit();
 						}
 					}}
-					required
 					maxLength={MAX_MESSAGE_LENGTH}
 					rows={7}
 					aria-label="Message"
@@ -99,7 +99,7 @@ export function Composer({ projects, initialProjectId, ownModels, source, initia
 				<DropHint attachments={attachments} />
 				<AttachmentList attachments={attachments} />
 
-				<div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-t border-border px-2 py-2.5">
+				<div className="flex flex-wrap items-center gap-1 border-t border-border px-2 py-2">
 					<Picker
 						icon="project"
 						hint="Project to work in"

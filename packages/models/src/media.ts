@@ -64,7 +64,8 @@ export function ownInputs(
 ): ModelInputs {
 	if (provider === "deepseek") return deepseekInputs(modelId);
 	// Many servers cannot take an image back from a tool, so only the message carries one.
-	// The user's word, or the catalog's when it knows the model at that address.
+	// The catalog says when it knows the model at that address. `readsImages` is the user's word,
+	// from the checkbox keys used to have; models the catalog does not know are text only.
 	if (provider === "openai-compatible") return { ...TEXT_ONLY, image: readsImages || (listed?.includes("image") ?? false) };
 	const reads = listed ?? ["image", "pdf"];
 	const image = reads.includes("image");

@@ -113,7 +113,7 @@ export function AttachButton({ attachments }: { attachments: Attachments }) {
 			/>
 			<IconButton
 				type="button"
-				tone="secondary"
+				tone="flat"
 				icon="attach"
 				label="Attach files"
 				hint={`Attach, paste or drop files. ${ATTACHMENT_LIMITS}`}

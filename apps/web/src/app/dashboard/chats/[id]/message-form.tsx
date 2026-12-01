@@ -69,7 +69,7 @@ export function MessageForm({
 			<form action={formAction} className="flex flex-col gap-2">
 				<input type="hidden" name="chatId" value={chatId} />
 
-				<div onPaste={attachments.onPaste} className="pixel-inset flex flex-col bg-surface focus-within:bg-background focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-focus focus-within:outline-solid">
+				<div onPaste={attachments.onPaste} className="pixel-inset flex flex-col bg-surface focus-within:bg-background focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus focus-within:outline-solid">
 					<MessageBox
 						projectId={projectId}
 						branch={branch}
@@ -85,7 +85,6 @@ export function MessageForm({
 							event.preventDefault();
 							if (!pending && content.trim() !== "") event.currentTarget.form?.requestSubmit();
 						}}
-						required
 						maxLength={MAX_MESSAGE_LENGTH}
 						rows={1}
 						aria-label="Message"
@@ -96,13 +95,13 @@ export function MessageForm({
 					<DropHint attachments={attachments} />
 				<AttachmentList attachments={attachments} />
 
-					<div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-2 pb-2.5">
+					<div className="flex flex-wrap items-center gap-1 border-t border-border px-2 py-2">
 						<AttachButton attachments={attachments} />
 						<ModelPicker value={model} onChange={setModel} own={ownModels} source={source} />
 						<ReasoningPicker value={reasoning} onChange={setReasoning} levels={levelsFor(model, ownModels)} />
 						<RunToggles />
 
-						<span className="ml-auto flex gap-3">
+						<span className="ml-auto flex gap-2">
 							{running && (
 								<IconButton
 									type="submit"

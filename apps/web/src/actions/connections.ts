@@ -111,7 +111,6 @@ export async function addConnection(_previous: ConnectionState, formData: FormDa
 			keyLast4: apiKey.slice(-4),
 			models: loaded.models,
 			maxRunTokens: maxRunTokens === "" ? null : maxRunTokens,
-			readsImages: provider === "openai-compatible" && formData.get("readsImages") === "on",
 		});
 		if (!added.ok) {
 			return failed(

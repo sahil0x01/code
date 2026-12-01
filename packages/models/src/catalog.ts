@@ -64,9 +64,29 @@ async function load(fetcher: typeof fetch): Promise<Catalog> {
 const sameAddress = (a: string, b: string) => a.trim().replace(/\/+$/, "").toLowerCase() === b.trim().replace(/\/+$/, "").toLowerCase();
 
 /**
- * The catalog's models for a provider. An own address can serve anything under any name, so
- * its models are known only when the catalog lists a provider at that exact address (such as
- * OpenCode's OpenAI-style one), and only the models served there.
+ * An address as host and base path, without the ending a provider adds per API style: a version
+ * ("/v1", "/v1beta") and an API name ("/openai", "/anthropic", "/google"). OpenCode Go answers at
+ * both ".../inference/go/v1" and ".../inference/go/openai/v1"; both are "opencode.ai/inference/go".
+ */
+export function addressRoot(raw: string): string | null {
+	let url: URL;
+	try {
+		url = new URL(raw.trim());
+	} catch {
+		return null;
+	}
+	const path = url.pathname
+		.replace(/\/+$/, "")
+		.toLowerCase()
+		.replace(/\/v\d+(?:beta\d*|alpha\d*)?$/, "")
+		.replace(/\/(?:openai|anthropic|google|gemini)$/, "");
+	return `${url.host.toLowerCase()}${path}`;
+}
+
+/**
+ * The catalog's models for a provider. An own address can serve anything under any name, so its
+ * models are known only when the catalog lists a provider there: at that exact address first,
+ * then at any address with the same host and base path (another API style of the same service).
  */
 function modelsOf(catalog: Catalog, id: ProviderId, baseUrl: string | null = null): Record<string, unknown> {
 	if (id !== "openai-compatible") {
@@ -74,16 +94,24 @@ function modelsOf(catalog: Catalog, id: ProviderId, baseUrl: string | null = nul
 		return parsed.success ? parsed.data.models : {};
 	}
 	if (!baseUrl) return {};
-	const found: Record<string, unknown> = {};
+	const root = addressRoot(baseUrl);
+	const exact: Record<string, unknown> = {};
+	const near: Record<string, unknown> = {};
 	for (const entry of Object.values(catalog)) {
 		const parsed = provider.safeParse(entry);
 		if (!parsed.success) continue;
 		for (const [name, raw] of Object.entries(parsed.data.models)) {
 			const api = model.safeParse(raw).data?.provider?.api ?? parsed.data.api;
-			if (api && sameAddress(api, baseUrl) && !Object.hasOwn(found, name)) found[name] = raw;
+			// A name like "__proto__" would change these objects rather than add to them.
+			if (!api || name === "__proto__") continue;
+			if (sameAddress(api, baseUrl)) {
+				if (!Object.hasOwn(exact, name)) exact[name] = raw;
+			} else if (root && addressRoot(api) === root && !Object.hasOwn(near, name)) {
+				near[name] = raw;
+			}
 		}
 	}
-	return found;
+	return { ...near, ...exact };
 }
 
 /** Thinking support as the catalog lists it, or null when it does not say. */
