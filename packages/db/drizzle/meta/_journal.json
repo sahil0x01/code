@@ -302,6 +302,13 @@
       "when": 1796135008009,
       "tag": "0042_steering",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796139114029,
+      "tag": "0043_project_skills",
+      "breakpoints": true
     }
   ]
 }

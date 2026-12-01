@@ -7,6 +7,9 @@
     ".": "./src/index.ts",
     "./testing": "./src/testing.ts",
     "./commands": "./src/commands.ts",
+    "./skills": "./src/skills.ts",
+    "./skill-source": "./src/skill-source.ts",
+    "./skill-format": "./src/skill-format.ts",
     "./web-format": "./src/web-format.ts"
   },
   "scripts": {

@@ -40,6 +40,11 @@ describe("suggestions", () => {
 	it("offers commands and the repository's skills", () => {
 		expect(suggestCommands(["release", "plan"], "re").map((s) => s.value)).toEqual(["/review", "/release"]);
 		expect(suggestCommands(["release", "plan"], "plan")).toHaveLength(1);
+		expect(suggestCommands(["release"], "re", false, ["release", "refactor"])).toEqual([
+			{ value: "/review", hint: expect.any(String) },
+			{ value: "/release", hint: "Skill in this repository" },
+			{ value: "/refactor", hint: "Skill added to this project" },
+		]);
 	});
 
 	it("replaces what was typed and keeps the rest", () => {

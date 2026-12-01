@@ -32,6 +32,8 @@ const WRITE_CHUNK_BYTES = 60_000;
 // Becomes 400 KB of base64, inside the 512 KB output limit.
 const READ_CHUNK_BYTES = 300_000;
 const RETRIES = 4;
+// A whole file read or write is tried this many more times after a gateway timeout.
+const FILE_RETRIES = 2;
 
 export type Agent37Options = {
 	apiKey: string;
@@ -196,6 +198,22 @@ class Agent37Sandbox implements Sandbox {
 		return path.posix.resolve(this.workdir, filePath);
 	}
 
+	/**
+	 * A file read or write, done again from the start when the gateway times out (504). Unlike a
+	 * command, these are safe to repeat: reads change nothing, and each try writes a new part file.
+	 */
+	private async again<T>(work: () => Promise<T>): Promise<T> {
+		for (let attempt = 0; ; attempt++) {
+			try {
+				return await work();
+			} catch (error) {
+				const timedOut = error instanceof Agent37Error && error.status === 504;
+				if (attempt >= FILE_RETRIES || !timedOut) throw error;
+				await new Promise((resolve) => setTimeout(resolve, (this.connection.retryMs ?? 500) * 2 ** attempt));
+			}
+		}
+	}
+
 	private async checked(script: string, action: string) {
 		const reply = await this.run(script, 60_000);
 		if (reply.exit_code !== 0) throw new SandboxError(`${action} failed: ${reply.stderr.trim()}`);
@@ -203,7 +221,11 @@ class Agent37Sandbox implements Sandbox {
 	}
 
 	// There is no file API for a plain sandbox, so files travel through commands as base64.
-	async readFile(requested: string): Promise<Uint8Array> {
+	readFile(requested: string): Promise<Uint8Array> {
+		return this.again(() => this.readOnce(requested));
+	}
+
+	private async readOnce(requested: string): Promise<Uint8Array> {
 		const file = quote(this.resolve(requested));
 		const action = `Reading ${requested}`;
 		const size = Number((await this.checked(`wc -c < ${file}`, action)).trim());
@@ -218,7 +240,11 @@ class Agent37Sandbox implements Sandbox {
 		return new Uint8Array(Buffer.concat(chunks));
 	}
 
-	async writeFile(requested: string, content: string | Uint8Array): Promise<void> {
+	writeFile(requested: string, content: string | Uint8Array): Promise<void> {
+		return this.again(() => this.writeOnce(requested, content));
+	}
+
+	private async writeOnce(requested: string, content: string | Uint8Array): Promise<void> {
 		const target = this.resolve(requested);
 		const file = quote(target);
 		const data = Buffer.from(content);

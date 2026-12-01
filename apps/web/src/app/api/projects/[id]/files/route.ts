@@ -1,4 +1,4 @@
-import { getProjectForUser } from "@prefill/db";
+import { getProjectForUser, listProjectSkills } from "@prefill/db";
 import type { NextRequest } from "next/server";
 import { handleFiles } from "@/lib/file-handler";
 import { listFiles } from "@/lib/file-source";
@@ -13,8 +13,14 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/proj
 	return handleFiles(
 		{
 			getProject: (userId, projectId) => getProjectForUser(db, userId, projectId),
-			listFiles: async (installationId, fullName, branch) =>
-				listFiles((await getInstallationOctokit(installationId)).rest, fullName, branch),
+			listFiles: async (installationId, fullName, branch) => {
+				const [list, added] = await Promise.all([
+					listFiles((await getInstallationOctokit(installationId)).rest, fullName, branch),
+					listProjectSkills(db, id),
+				]);
+				const addedSkills = added.map((skill) => skill.name).filter((name) => !list.skills.includes(name));
+				return { ...list, addedSkills };
+			},
 		},
 		{ userId: session?.user.id, projectId: id, branch: request.nextUrl.searchParams.get("branch") },
 	);

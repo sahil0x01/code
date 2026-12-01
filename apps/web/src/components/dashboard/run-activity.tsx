@@ -20,6 +20,8 @@ const verbs: Record<string, [done: string, doing: string]> = {
 	check_app: ["Checked the app", "Preparing a browser check"],
 	web_search: ["Searched the web", "Searching the web"],
 	fetch_url: ["Read the page", "Reading a page"],
+	find_skills: ["Looked on skills.sh for", "Looking for skills"],
+	suggest_skill: ["Suggested the skill", "Checking a skill"],
 };
 
 const mark = { working: "blink bg-blue", failed: "bg-red" } as const;

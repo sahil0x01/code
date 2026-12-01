@@ -60,7 +60,7 @@ export function MessageBox(props: Props) {
 	const options: Suggestion[] = useMemo(() => {
 		if (!token) return [];
 		return token.kind === "command"
-			? suggestCommands(loaded?.list.skills ?? [], token.query, canMerge)
+			? suggestCommands(loaded?.list.skills ?? [], token.query, canMerge, loaded?.list.addedSkills)
 			: suggestFiles(loaded?.list.files ?? [], token.query);
 	}, [token?.kind, token?.query, loaded, canMerge]); // eslint-disable-line react-hooks/exhaustive-deps
 

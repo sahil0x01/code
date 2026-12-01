@@ -2,12 +2,14 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm
 import { loadAttachments } from "./attachments";
 import { availableCredits, runCharge, settleRuns } from "./credits";
 import type { Db } from "./index";
+import { loadProjectSkillFiles } from "./skills";
 import {
 	type ChangedFile,
 	chat,
 	message,
 	project,
 	projectEnvVar,
+	type SkillFile,
 	run,
 	type RunStopReason,
 	type RunLive,
@@ -390,6 +392,8 @@ export type RunContext = {
 	/** Messages this run already read while it worked, oldest first. A restarted attempt reads them again. */
 	steered: SteerMessage[];
 	envVars: { name: string; valueEncrypted: string }[];
+	/** Skills added to the project, written into the sandbox beside the repository. */
+	skills: { name: string; files: SkillFile[] }[];
 };
 
 /** A message the user sent to a running run. */
@@ -479,7 +483,9 @@ export async function loadRunContext(db: Db, runId: string): Promise<RunContext 
 		.where(eq(projectEnvVar.projectId, row.project.id))
 		.orderBy(asc(projectEnvVar.name));
 
-	return { ...row, messages, steered, envVars };
+	const skills = await loadProjectSkillFiles(db, row.project.id);
+
+	return { ...row, messages, steered, envVars, skills };
 }
 
 /**
@@ -922,7 +928,7 @@ export async function listRunActivity(
 					jsonb_build_object(
 						'id', t.c->>'id',
 						'name', t.c->>'name',
-						'label', left(coalesce(t.c->'input'->>'path', t.c->'input'->>'command', t.c->'input'->>'pattern', t.c->'input'->>'query', t.c->'input'->>'url', (t.c->'input'->>'kind') || ': ' || (t.c->'input'->>'prompt'), ''), 160)
+						'label', left(coalesce(t.c->'input'->>'path', t.c->'input'->>'command', t.c->'input'->>'pattern', t.c->'input'->>'query', t.c->'input'->>'url', t.c->'input'->>'skill', (t.c->'input'->>'kind') || ': ' || (t.c->'input'->>'prompt'), ''), 160)
 					) order by t.ord
 				)
 				from jsonb_array_elements(${runStep.toolCalls}) with ordinality as t(c, ord)
@@ -932,8 +938,8 @@ export async function listRunActivity(
 					jsonb_build_object(
 						'id', t.c->>'id',
 						'isError', (t.c->>'isError')::boolean,
-						-- A web result starts with its links, which the page shows.
-						'preview', left(t.c->>'output', case when t.c->>'name' in ('web_search', 'fetch_url') then 3000 else 400 end)
+						-- A web result starts with its links, and a suggested skill with its card, which the page shows.
+						'preview', left(t.c->>'output', case when t.c->>'name' in ('web_search', 'fetch_url', 'suggest_skill') then 3000 else 400 end)
 					) order by t.ord
 				)
 				from jsonb_array_elements(${runStep.toolResults}) with ordinality as t(c, ord)

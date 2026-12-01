@@ -1,4 +1,4 @@
-import { getProjectForUser, listChats, listEnvVars } from "@prefill/db";
+import { getProjectForUser, listChats, listEnvVars, listProjectSkills } from "@prefill/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -10,6 +10,7 @@ import { suggestSetup } from "@/server/detect-setup";
 import { requireSession } from "@/server/session";
 import { EnvVarForm } from "./env-var-form";
 import { SetupForm } from "./setup-form";
+import { SkillsSection } from "./skills-section";
 import { ChatList } from "@/components/dashboard/chat-list";
 import { SubmitButton } from "@/components/ui/submit-button";
 
@@ -25,7 +26,7 @@ export default async function ProjectPage({
 	const project = await getProjectForUser(db, session.user.id, id);
 	if (!project) notFound();
 
-	const envVars = await listEnvVars(db, project.id);
+	const [envVars, skills] = await Promise.all([listEnvVars(db, project.id), listProjectSkills(db, project.id)]);
 
 	const chats = await listChats(db, session.user.id, {
 		projectId: project.id,
@@ -94,6 +95,21 @@ export default async function ProjectPage({
 					webAccess={project.webAccess}
 					suggested={suggestion !== null}
 				/>
+			</section>
+
+			<section className="flex flex-col gap-3">
+				<h2 className="font-semibold">Skills</h2>
+				<p className="max-w-xl text-sm text-muted">
+					Add skills from{" "}
+					<a href="https://skills.sh" target="_blank" rel="noreferrer" className="underline">
+						skills.sh
+					</a>{" "}
+					or any GitHub repository. Every run on this project can use them, next to the
+					repository&apos;s own skills, and you can call one with /name. A copy is saved, so
+					it only changes when you update it. Skills are instructions the agent follows, so
+					add only ones you trust.
+				</p>
+				<SkillsSection projectId={project.id} skills={skills} />
 			</section>
 
 			<section className="flex flex-col gap-3">

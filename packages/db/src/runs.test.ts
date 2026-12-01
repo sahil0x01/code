@@ -400,7 +400,7 @@ describe("loadRunContext", () => {
 		expect(context?.envVars).toEqual([
 			{ name: "A_KEY", valueEncrypted: "v1.a" },
 			{ name: "B_KEY", valueEncrypted: "v1.b" },
-		]);
+		]);		expect(context?.skills).toEqual([]);
 	});
 
 	it("includes earlier answers but not messages sent after this run's", async () => {
