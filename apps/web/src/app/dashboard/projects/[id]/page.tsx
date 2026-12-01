@@ -1,4 +1,4 @@
-import { getProjectForUser, listChats, listEnvVars, listProjectSkills } from "@prefill/db";
+import { getProjectContext, getProjectForUser, listChats, listEnvVars, listProjectSkills, MAX_CONTEXT_CHARS } from "@prefill/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -8,6 +8,7 @@ import { buttonClass } from "@/components/ui/styles";
 import { db } from "@/server/db";
 import { suggestSetup } from "@/server/detect-setup";
 import { requireSession } from "@/server/session";
+import { ContextSection } from "./context-section";
 import { EnvVarForm } from "./env-var-form";
 import { SetupForm } from "./setup-form";
 import { SkillsSection } from "./skills-section";
@@ -26,7 +27,11 @@ export default async function ProjectPage({
 	const project = await getProjectForUser(db, session.user.id, id);
 	if (!project) notFound();
 
-	const [envVars, skills] = await Promise.all([listEnvVars(db, project.id), listProjectSkills(db, project.id)]);
+	const [envVars, skills, notes] = await Promise.all([
+		listEnvVars(db, project.id),
+		listProjectSkills(db, project.id),
+		getProjectContext(db, project.id),
+	]);
 
 	const chats = await listChats(db, session.user.id, {
 		projectId: project.id,
@@ -94,6 +99,24 @@ export default async function ProjectPage({
 					})}
 					webAccess={project.webAccess}
 					suggested={suggestion !== null}
+				/>
+			</section>
+
+			<section className="flex flex-col gap-3">
+				<h2 className="font-semibold">Project notes</h2>
+				<p className="max-w-xl text-sm text-muted">
+					Shared notes every chat on this project starts from: what the project is, how it is built,
+					where the work stands and what is planned. Agents read them at the start of each run and
+					keep them up to date as they work, and you can edit them here. They are shown to the
+					model as information, so keep secrets out.
+				</p>
+				<ContextSection
+					projectId={project.id}
+					content={notes.content}
+					version={notes.version}
+					updatedBy={notes.updatedBy}
+					updatedAt={notes.updatedAt ? notes.updatedAt.toISOString().slice(0, 16).replace("T", " ") + " UTC" : null}
+					maxChars={MAX_CONTEXT_CHARS}
 				/>
 			</section>
 

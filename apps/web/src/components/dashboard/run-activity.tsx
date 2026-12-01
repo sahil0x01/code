@@ -1,11 +1,13 @@
 "use client";
 
 import { WEB_TOOLS, webSources } from "@prefill/agent/web-format";
-import type { ActivityCall, ActivityResult, ActivityStep } from "@prefill/db";
+import type { ActivityCall, ActivityResult, ActivityStep, ActivityTodo } from "@prefill/db";
 import { Fragment, type ReactNode, useEffect, useRef } from "react";
 import { Disclosure } from "@/components/ui/disclosure";
 import { formatTokens } from "@/lib/format";
 import { Markdown } from "./markdown";
+import { TodoList } from "./todo-list";
+import { useElapsed } from "./use-elapsed";
 import { useLive } from "./use-live";
 import { useSmoothText } from "./use-smooth-text";
 
@@ -13,9 +15,15 @@ const verbs: Record<string, [done: string, doing: string]> = {
 	list: ["Listed", "Listing files"],
 	read: ["Read", "Reading"],
 	grep: ["Searched", "Searching"],
+	glob: ["Found files", "Finding files"],
 	edit: ["Edited", "Editing"],
+	multi_edit: ["Edited", "Editing"],
 	write: ["Wrote", "Writing"],
 	bash: ["Ran", "Preparing a command"],
+	bash_start: ["Started", "Starting a process"],
+	bash_output: ["Read the output of", "Reading a process"],
+	bash_kill: ["Stopped", "Stopping a process"],
+	todo: ["Updated the checklist", "Updating the checklist"],
 	task: ["Asked a helper to", "Asking a helper"],
 	check_app: ["Checked the app", "Preparing a browser check"],
 	web_search: ["Searched the web", "Searching the web"],
@@ -62,15 +70,34 @@ function Thought({ text, tokens, live }: { text: string; tokens: number; live: b
 	);
 }
 
+const monoLabel = new Set(["bash", "bash_start", "grep", "glob"]);
+
+/** `+3 −1` after a change to a file, like a diff summary. */
+function Lines({ call }: { call: ActivityCall }) {
+	if (!call.added && !call.removed) return null;
+	return (
+		<span className="flex shrink-0 gap-1.5 font-mono">
+			{!!call.added && <span className="text-green">+{call.added}</span>}
+			{!!call.removed && <span className="text-red">−{call.removed}</span>}
+		</span>
+	);
+}
+
 function ToolCall({ call, result }: { call: ActivityCall; result: ActivityResult | undefined }) {
 	const row = (
 		<span className="flex min-w-0 items-center gap-2">
 			{result?.isError && <Pixel state="failed" />}
 			<span className="shrink-0 font-medium text-foreground">{verbs[call.name]?.[0] ?? call.name}</span>
-			<span className="min-w-0 truncate text-muted">{call.label}</span>
+			{call.name === "todo" ? (
+				<span className="text-muted">{call.todos?.filter((item) => item.status === "completed").length ?? 0} of {call.todos?.length ?? 0} done</span>
+			) : (
+				<span className={`min-w-0 truncate text-muted ${monoLabel.has(call.name) ? "font-mono" : ""}`}>{call.name === "bash" || call.name === "bash_start" ? `$ ${call.label}` : call.label}</span>
+			)}
+			<Lines call={call} />
 		</span>
 	);
-	if (!result?.preview) return <p className="flex pl-4 font-mono text-xs">{row}</p>;
+	// The checklist is shown above the steps, so its call has nothing more to open.
+	if (call.name === "todo" || !result?.preview) return <p className="flex pl-4 font-mono text-xs">{row}</p>;
 	return (
 		<Disclosure defaultOpen={result.isError} summaryClass="w-full font-mono text-xs" summary={row}>
 			<pre
@@ -81,6 +108,18 @@ function ToolCall({ call, result }: { call: ActivityCall; result: ActivityResult
 				{result.preview}
 			</pre>
 		</Disclosure>
+	);
+}
+
+/** What the agent is doing right now, with the time it has taken. */
+function Doing({ text, since, running }: { text: string; since: Date | string | null | undefined; running: boolean }) {
+	const elapsed = useElapsed(since, running);
+	return (
+		<span className="flex items-center gap-2">
+			<Pixel state="working" />
+			{text}
+			{elapsed && <span className="text-subtle">{elapsed}</span>}
+		</span>
 	);
 }
 
@@ -121,10 +160,12 @@ type Props = {
 	steps: ActivityStep[];
 	/** The line that opens and closes the steps. */
 	summary: ReactNode;
+	/** When the run started, for the clock beside what it is doing. */
+	startedAt?: Date | string | null;
 };
 
 /** A run's steps as one list, with the step being written at its end. */
-export function RunActivity({ chatId, runId, active, running, steps, summary }: Props) {
+export function RunActivity({ chatId, runId, active, running, steps, summary, startedAt }: Props) {
 	const live = useLive(chatId, runId, running);
 	const saved = live ? steps.find((step) => step.stepIndex === live.stepIndex) : undefined;
 	const pending = live && !saved ? live : null;
@@ -140,8 +181,14 @@ export function RunActivity({ chatId, runId, active, running, steps, summary }: 
 		...(pending ? [{ index: pending.stepIndex, step: null, live: pending }] : []),
 	];
 
+	// The newest checklist the agent wrote.
+	const checklist = steps
+		.flatMap((step) => step.calls)
+		.findLast((call): call is ActivityCall & { todos: ActivityTodo[] } => call.name === "todo" && Array.isArray(call.todos))?.todos;
+
 	return (
 		<div className="flex flex-col gap-3">
+			{checklist && <TodoList items={checklist} active={running} />}
 			<Disclosure defaultOpen={active} summaryClass="font-mono text-xs" summary={summary}>
 				<ol className="mt-3 ml-1 flex flex-col gap-2 border-l-2 border-border pl-4">
 					{entries.map(({ index, step, live: writing }) => {
@@ -163,18 +210,16 @@ export function RunActivity({ chatId, runId, active, running, steps, summary }: 
 									);
 								})}
 								{writing?.tool && (
-									<p className="flex items-center gap-2 pl-4 font-mono text-xs text-muted">
-										<Pixel state="working" />
-										{verbs[writing.tool]?.[1] ?? `Preparing ${writing.tool}`}
+									<p className="pl-4 font-mono text-xs text-muted">
+										<Doing text={verbs[writing.tool]?.[1] ?? `Preparing ${writing.tool}`} since={startedAt} running={running} />
 									</p>
 								)}
 							</li>
 						);
 					})}
 					{running && !pending && (
-						<li className="flex items-center gap-2 pl-4 font-mono text-xs text-muted">
-							<Pixel state="working" />
-							{steps.length === 0 ? "Setting up the workspace" : "Working"}
+						<li className="pl-4 font-mono text-xs text-muted">
+							<Doing text={steps.length === 0 ? "Setting up the workspace" : "Working"} since={startedAt} running={running} />
 						</li>
 					)}
 				</ol>

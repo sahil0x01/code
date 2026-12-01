@@ -8,6 +8,7 @@ import {
 	message,
 	project,
 	projectEnvVar,
+	projectContext,
 	projectSkill,
 	run,
 	runStep,
@@ -121,6 +122,17 @@ export async function exportAccountData(db: Db, userId: string) {
 		})
 		.from(projectSkill)
 		.innerJoin(project, eq(project.id, projectSkill.projectId))
+		.where(eq(project.userId, userId));
+
+	const notes = await db
+		.select({
+			projectId: projectContext.projectId,
+			content: projectContext.content,
+			updatedBy: projectContext.updatedBy,
+			updatedAt: projectContext.updatedAt,
+		})
+		.from(projectContext)
+		.innerJoin(project, eq(project.id, projectContext.projectId))
 		.where(eq(project.userId, userId));
 
 	const chats = await db
@@ -244,6 +256,7 @@ export async function exportAccountData(db: Db, userId: string) {
 		projects,
 		envVarNames,
 		skills,
+		projectNotes: notes,
 		chats,
 		messages,
 		attachments: attachments.map((file) => ({ ...file, download: `/api/attachments/${file.id}` })),

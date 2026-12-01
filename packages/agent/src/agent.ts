@@ -7,6 +7,7 @@ import {
 	type ModelMessage,
 	type StepResult,
 	type Experimental_Steering as Steering,
+	experimental_createSteering as createSteering,
 	ToolLoopAgent,
 	type ToolSet,
 	type UserModelMessage,
@@ -18,12 +19,14 @@ import {
 	MIN_STEPS_BETWEEN,
 	SUMMARY_PROMPT,
 	transcript,
+	trimmed,
 } from "./compact";
 import { ToolError } from "./errors";
+import { checkState, NUDGES, needsReview, notesStale, repeatedFailure } from "./guards";
 import { readWithGuidance } from "./guidance";
 import { SYSTEM_PROMPT } from "./prompt";
 import { taskTool } from "./task";
-import { type AgentTools, createTools } from "./tools";
+import { type AgentTools, createTodoList, createTools, renderTodos } from "./tools";
 
 export type AgentLimits = {
 	maxSteps: number;
@@ -108,6 +111,11 @@ export type RunAgentOptions = {
 	 * and one that comes as the agent finishes makes it carry on.
 	 */
 	steering?: Steering;
+	/**
+	 * Ask the model to run a check when it finishes after changing code without one.
+	 * On unless false.
+	 */
+	checkBeforeFinish?: boolean;
 	/** Messages the user sent during an earlier attempt of this run, read again after the request. */
 	steered?: UserModelMessage[];
 };
@@ -161,7 +169,8 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 	const usedWith = (taken: AgentStep[]) => tokensUsed([...taken, ...aside]);
 	const overBudget = () => usedWith(steps) >= limits.maxTokens || costOf(steps) >= limits.maxCost;
 
-	const builtIn = createTools({ sandbox: options.sandbox, env: options.env, images: options.toolImages });
+	const todos = createTodoList();
+	const builtIn = createTools({ sandbox: options.sandbox, env: options.env, images: options.toolImages, todos });
 	const guided = readWithGuidance(builtIn.read, options.sandbox);
 	builtIn.read = guided.read;
 	const task = taskTool({
@@ -180,7 +189,13 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 			fatal ??= { error };
 		},
 	});
-	const reading = { list: builtIn.list, read: builtIn.read, grep: builtIn.grep } as AgentTools;
+	const reading = { list: builtIn.list, read: builtIn.read, grep: builtIn.grep, glob: builtIn.glob } as AgentTools;
+
+	// Used to ask the model to check its work when it tries to finish without having done so.
+	const steering = options.steering ?? createSteering();
+	let finishNudges = 0;
+	let stuckNudges = 0;
+	const nudged = new Set<string>();
 
 	const threshold = compactionThreshold(options.contextTokens);
 	let compactedAt: number | undefined;
@@ -205,7 +220,7 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 			// Steering read in earlier steps is kept word for word, like the request.
 			const sentBefore = [...(options.steered ?? []), ...steps.flatMap((step) => step.experimental_steeringMessages ?? [])];
 			return [
-				...compacted(request, summary, estimateTokens(recent) < threshold / 3 ? recent : [], sentBefore),
+				...compacted(request, summary, estimateTokens(recent) < threshold / 3 ? recent : [], sentBefore, renderTodos(todos.get())),
 				// Left out, the SDK would count these as never read.
 				...sentNow,
 			];
@@ -234,21 +249,37 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 			({ steps }) => costOf(steps as AgentStep[]) >= limits.maxCost,
 			() => fatal !== undefined,
 		],
-		prepareStep: async ({ messages, experimental_steeringMessages: sentNow = [] }) => {
+		prepareStep: async ({ messages: original, experimental_steeringMessages: sentNow = [] }) => {
+			let messages = original;
 			const last = steps.at(-1);
 			// What the provider counted last time, plus the results added since.
 			const size = last
 				? inputTokens(last) + outputTokens(last) + estimateTokens(last.toolResults.map((result) => result.output))
 				: estimateTokens(messages);
-			if (compactionOff || size < threshold || overBudget()) return {};
+			// Cheap first: clear old bulk output so the run can go on before a summary is needed.
+			if (last && size >= threshold / 2) {
+				const lighter = trimmed(messages);
+				if (lighter && size < threshold) return { messages: lighter };
+				if (lighter) messages = lighter;
+			}
+			// The same failing call again and again wastes the run, so the model is told once.
+			const stuck = repeatedFailure(steps);
+			if (stuck && !nudged.has(stuck) && stuckNudges < 3) {
+				nudged.add(stuck);
+				stuckNudges++;
+				messages = [...messages, { role: "user", content: NUDGES.stuck(stuck) }];
+				if (size < threshold) return { messages };
+			}
+			const keep = () => (messages === original ? {} : { messages });
+			if (compactionOff || size < threshold || overBudget()) return keep();
 			// Compacting again so soon would only make the agent forget and start over.
 			if (compactedAt !== undefined && steps.length - compactedAt < MIN_STEPS_BETWEEN) {
 				compactionOff = true;
 				console.warn("compaction stopped: the context window is too small for it");
-				return {};
+				return keep();
 			}
 			const shorter = await compact(messages, sentNow);
-			if (!shorter) return {};
+			if (!shorter) return keep();
 			compactedAt = steps.length;
 			guided.forget();
 			// The SDK carries these forward, so later steps build on the summary.
@@ -264,6 +295,26 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 		onStepEnd: async (step) => {
 			steps.push(step as AgentStep);
 			await options.onStep?.(step as AgentStep);
+			// The model is about to finish. If its last changes were never checked, say so once
+			// or twice: a message that arrives now makes the agent carry on.
+			if (step.finishReason === "stop" && !options.readOnly && options.checkBeforeFinish !== false && finishNudges < 4 && !overBudget()) {
+				const checked = checkState(steps);
+				const keepsNotes = options.tools !== undefined && "update_context" in options.tools;
+				const state =
+					checked !== "none"
+						? checked
+						: options.baseSha && needsReview(steps)
+							? "review"
+							: keepsNotes && notesStale(steps)
+								? "notes"
+								: "none";
+				const key = `finish:${state}`;
+				if (state !== "none" && !nudged.has(key)) {
+					nudged.add(key);
+					finishNudges++;
+					void steering.steer(NUDGES[state]);
+				}
+			}
 		},
 	});
 
@@ -274,7 +325,7 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 			messages: [...options.messages, ...(options.steered ?? [])],
 			abortSignal: options.signal,
 			timeout: limits.timeoutMs,
-			experimental_steering: options.steering,
+			experimental_steering: steering,
 		};
 		const { onDelta } = options;
 		if (!onDelta) {

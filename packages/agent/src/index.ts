@@ -17,6 +17,7 @@ export { ADDED_SKILLS_DIR, readSkills, type Skill, skillInstructions, writeAdded
 export { withFallback } from "./fallback";
 export { MAX_SUGGESTIONS, type SkillDirectory, skillTools, type SkillToolsOptions } from "./tools/skills";
 export { webTools, type WebToolsOptions } from "./tools/web";
+export { CONTEXT_SECTION_NAMES, contextTools, type ContextToolsOptions, UPDATE_CONTEXT } from "./tools/context";
 export {
 	parallelWeb,
 	type SearchInput,
@@ -28,6 +29,7 @@ export {
 } from "./web";
 export { WEB_TOOLS, type WebSource, webSources } from "./web-format";
 export { readProjectRules } from "./rules";
+export { renderTodos, type Todo } from "./tools";
 export {
 	createPlatformModel,
 	PLATFORM_MODEL_IDS,
@@ -44,8 +46,10 @@ export {
 	bashTool,
 	createTools,
 	editTool,
+	globTool,
 	grepTool,
 	listTool,
+	multiEditTool,
 	readTool,
 	type ToolsOptions,
 	writeTool,

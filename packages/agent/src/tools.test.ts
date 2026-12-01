@@ -2,7 +2,7 @@ import { DockerDriver, dockerAvailable, readText, type Sandbox } from "@prefill/
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ToolError } from "./errors";
 import { readProjectRules } from "./rules";
-import { bashTool, createTools } from "./tools";
+import { backgroundTools, bashTool, createTodoList, createTools } from "./tools";
 
 const IMAGE = process.env.SANDBOX_TEST_IMAGE ?? "alpine:3";
 
@@ -18,6 +18,8 @@ if (!hasDocker) {
 describe.skipIf(!hasDocker)("tools", () => {
 	let sandbox: Sandbox;
 	let t: ReturnType<typeof createTools>;
+	/** The tools as the agent has them, refusing changes to files it has not read. */
+	let strict: ReturnType<typeof createTools>;
 
 	type Callable = { execute?: (input: never, options: never) => unknown };
 
@@ -37,7 +39,8 @@ describe.skipIf(!hasDocker)("tools", () => {
 
 	beforeAll(async () => {
 		sandbox = await new DockerDriver().create({ image: IMAGE, memoryMb: 512 });
-		t = createTools({ sandbox });
+		t = createTools({ sandbox, requireRead: false });
+		strict = createTools({ sandbox });
 	});
 
 	afterAll(async () => {
@@ -364,9 +367,24 @@ describe.skipIf(!hasDocker)("tools", () => {
 			expect(result.output).toBe("abc");
 		});
 
-		it("does not keep shell state between calls", async () => {
+		it("does not keep exported variables between calls", async () => {
 			await call(t.bash, { command: "export KEEP=1" });
 			expect((await call(t.bash, { command: 'echo "[$KEEP]"' })).output).toBe("[]\n");
+		});
+
+		it("keeps the working directory between calls", async () => {
+			const own = bashTool(sandbox);
+			await sh("mkdir -p b/stay/deeper");
+			await call(own, { command: "cd b/stay && cd deeper" });
+			expect((await call(own, { command: "pwd" })).output).toBe("/workspace/b/stay/deeper\n");
+			// Output is exactly what the command printed, and the exit code survives.
+			expect(await call(own, { command: "printf no-newline; exit 3" })).toEqual({
+				ok: true,
+				output: "no-newline\n[exit code: 3]",
+			});
+			// A folder given for one call does not change where the next one starts.
+			await call(own, { command: "true", cwd: "/workspace" });
+			expect((await call(own, { command: "pwd" })).output).toBe("/workspace/b/stay/deeper\n");
 		});
 
 		it("stops a command at the timeout and says what that did", async () => {
@@ -408,6 +426,164 @@ describe.skipIf(!hasDocker)("tools", () => {
 		});
 	});
 
+	describe("changing files the model has read", () => {
+		it("refuses an edit or a write to a file that was not read", async () => {
+			await sandbox.writeFile("s/a.txt", "one\n");
+			const edit = await call(strict.edit, { path: "s/a.txt", oldString: "one", newString: "1" });
+			expect(edit.ok).toBe(false);
+			expect(edit.output).toContain("not read");
+			const write = await call(strict.write, { path: "s/a.txt", content: "x" });
+			expect(write.ok).toBe(false);
+			expect(await readText(sandbox, "s/a.txt")).toBe("one\n");
+		});
+
+		it("allows it after a read, and again after its own change", async () => {
+			await sandbox.writeFile("s/b.txt", "one two\n");
+			await call(strict.read, { path: "s/b.txt", limit: 1 });
+			expect((await call(strict.edit, { path: "s/b.txt", oldString: "one", newString: "1" })).ok).toBe(true);
+			expect((await call(strict.edit, { path: "s/b.txt", oldString: "two", newString: "2" })).ok).toBe(true);
+			expect(await readText(sandbox, "s/b.txt")).toBe("1 2\n");
+		});
+
+		it("refuses it when the file changed since the read", async () => {
+			await sandbox.writeFile("s/c.txt", "one\n");
+			await call(strict.read, { path: "s/c.txt" });
+			await sh("printf 'changed\\n' > s/c.txt");
+			const result = await call(strict.edit, { path: "s/c.txt", oldString: "changed", newString: "x" });
+			expect(result.ok).toBe(false);
+			expect(result.output).toContain("changed since you read it");
+		});
+
+		it("lets a new file be written without a read", async () => {
+			expect((await call(strict.write, { path: "s/new.txt", content: "hi" })).ok).toBe(true);
+			expect((await call(strict.write, { path: "s/new.txt", content: "again" })).ok).toBe(true);
+		});
+	});
+
+	describe("multi_edit", () => {
+		it("applies the edits in order and all or nothing", async () => {
+			await sandbox.writeFile("m/f.txt", "a\nb\nc\n");
+			const ok = await call(t.multi_edit, {
+				path: "m/f.txt",
+				edits: [
+					{ oldString: "a", newString: "A" },
+					{ oldString: "A\nb", newString: "A\nB" },
+				],
+			});
+			expect(ok.ok).toBe(true);
+			expect(ok.output).toContain("2 edits");
+			expect(await readText(sandbox, "m/f.txt")).toBe("A\nB\nc\n");
+
+			const bad = await call(t.multi_edit, {
+				path: "m/f.txt",
+				edits: [
+					{ oldString: "c", newString: "C" },
+					{ oldString: "missing", newString: "x" },
+				],
+			});
+			expect(bad.ok).toBe(false);
+			expect(bad.output).toContain("Edit 2 of 2");
+			expect(await readText(sandbox, "m/f.txt")).toBe("A\nB\nc\n");
+		});
+	});
+
+	describe("syntax check", () => {
+		it("tells the model when a change breaks a shell script", async () => {
+			const result = await call(t.write, { path: "sc/run.sh", content: "if true; then\n" });
+			expect(result.ok).toBe(true);
+			expect(result.output).toContain("syntax check failed");
+			const fine = await call(t.write, { path: "sc/ok.sh", content: "echo hi\n" });
+			expect(fine.output).not.toContain("syntax check");
+		});
+	});
+
+	describe("glob", () => {
+		beforeAll(async () => {
+			await sh(
+				"mkdir -p gl/src/lib gl/node_modules/p && touch gl/a.md gl/src/x.test.ts gl/src/lib/y.test.ts gl/src/z.ts gl/node_modules/p/n.test.ts",
+			);
+		});
+
+		it("finds files by pattern and skips node_modules", async () => {
+			const { output } = await call(t.glob, { pattern: "**/*.test.ts", path: "gl" });
+			expect(output.split("\n")).toEqual(["src/lib/y.test.ts", "src/x.test.ts"]);
+		});
+
+		it("matches a plain name anywhere and says when nothing matches", async () => {
+			expect((await call(t.glob, { pattern: "*.md", path: "gl" })).output).toBe("a.md");
+			expect((await call(t.glob, { pattern: "*.rs", path: "gl" })).output).toBe("No files match.");
+		});
+	});
+
+	describe("grep modes", () => {
+		beforeAll(async () => {
+			await sh("mkdir -p gm && printf 'one\\nfind me\\nthree\\n' > gm/a.txt && printf 'find me too\\nfind me\\n' > gm/b.txt");
+		});
+
+		it("lists only the files, or counts per file", async () => {
+			const files = await call(t.grep, { pattern: "find me", path: "gm", mode: "files" });
+			expect(files.output.split("\n").sort()).toEqual(["gm/a.txt", "gm/b.txt"]);
+			const count = await call(t.grep, { pattern: "find me", path: "gm", mode: "count" });
+			expect(count.output.split("\n").sort()).toEqual(["gm/a.txt:1", "gm/b.txt:2"]);
+		});
+
+		it("shows lines of context", async () => {
+			const { output } = await call(t.grep, { pattern: "find me$", path: "gm/a.txt", context: 1 });
+			expect(output).toContain("one");
+			expect(output).toContain("three");
+		});
+	});
+
+	describe("background processes", () => {
+		it("starts a process, reads its output, and stops it", async () => {
+			const bg = backgroundTools(sandbox);
+			const started = await call(bg.bash_start, { command: "echo ready; sleep 300" });
+			expect(started.output).toContain("Started bg1");
+			const read = await call(bg.bash_output, { id: "bg1", waitSeconds: 5 });
+			expect(read.output).toContain("bg1");
+			expect(read.output).toContain("running");
+			expect(read.output).toContain("ready");
+			expect((await call(bg.bash_kill, { id: "bg1" })).output).toBe("Stopped bg1.");
+			expect((await call(bg.bash_output, { id: "bg1" })).output).toMatch(/bg1 .*: (stopped|exited)/);
+		});
+
+		it("reports the exit code of a process that ends", async () => {
+			const bg = backgroundTools(sandbox);
+			await call(bg.bash_start, { command: "echo done; exit 7" });
+			await sh("sleep 1");
+			expect((await call(bg.bash_output, { id: "bg1" })).output).toContain("exited 7");
+		});
+
+		it("refuses an id it does not know", async () => {
+			const bg = backgroundTools(sandbox);
+			expect((await call(bg.bash_output, { id: "bg9" })).ok).toBe(false);
+		});
+	});
+
+	describe("todo", () => {
+		it("keeps the list and allows one item in progress", async () => {
+			const list = createTodoList();
+			const own = createTools({ sandbox, todos: list });
+			const ok = await call(own.todo, {
+				todos: [
+					{ content: "Read", status: "completed" },
+					{ content: "Edit", status: "in_progress" },
+					{ content: "Test", status: "pending" },
+				],
+			});
+			expect(ok.output).toContain("1 of 3 done");
+			expect(list.get()).toHaveLength(3);
+			const two = await call(own.todo, {
+				todos: [
+					{ content: "A", status: "in_progress" },
+					{ content: "B", status: "in_progress" },
+				],
+			});
+			expect(two.ok).toBe(false);
+			expect(list.get()).toHaveLength(3);
+		});
+	});
+
 	describe("project rules", () => {
 		it("reads the root instruction files once each, and cuts huge ones", async () => {
 			expect(await readProjectRules(sandbox)).toEqual([]);
@@ -422,8 +598,21 @@ describe.skipIf(!hasDocker)("tools", () => {
 	});
 
 	describe("createTools", () => {
-		it("offers the six tools, each with a description", () => {
-			expect(Object.keys(t)).toEqual(["list", "read", "grep", "edit", "write", "bash"]);
+		it("offers the tools, each with a description", () => {
+			expect(Object.keys(t)).toEqual([
+				"list",
+				"read",
+				"grep",
+				"glob",
+				"edit",
+				"multi_edit",
+				"write",
+				"bash",
+				"bash_start",
+				"bash_output",
+				"bash_kill",
+				"todo",
+			]);
 			for (const tool of Object.values(t)) {
 				expect(tool.description?.length).toBeGreaterThan(40);
 			}

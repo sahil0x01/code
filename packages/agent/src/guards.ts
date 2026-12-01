@@ -1,0 +1,102 @@
+import type { AgentStep } from "./agent";
+
+const CHANGES = new Set(["edit", "multi_edit", "write"]);
+const CHECK_TOOLS = new Set(["check_app"]);
+const CHECK_COMMAND =
+	/\b(tests?|vitest|jest|pytest|mocha|tsc|typecheck|type-check|lint|eslint|biome|ruff|mypy|pyright|build|check|rspec|phpunit|gradle|mvn|ctest|playwright|clippy|make|cargo (?:check|test|build)|go (?:test|build|vet)|dotnet (?:test|build))\b/i;
+const FAILED = /\[(?:exit code: [1-9]\d*|timed out)/;
+
+type Call = { name: string; input: unknown; failed: boolean };
+
+const textOf = (output: unknown) => (typeof output === "string" ? output : (JSON.stringify(output) ?? ""));
+
+/** Every tool call of a step in order, with whether it failed. */
+function callsOf(step: AgentStep): Call[] {
+	const errors = new Set(step.content.flatMap((part) => (part.type === "tool-error" ? [part.toolCallId] : [])));
+	const outputs = new Map(step.toolResults.map((result) => [result.toolCallId, textOf(result.output)]));
+	return step.toolCalls.map((call) => ({
+		name: call.toolName,
+		input: call.input,
+		failed: errors.has(call.toolCallId) || FAILED.test(outputs.get(call.toolCallId) ?? ""),
+	}));
+}
+
+const signature = (call: Call) => `${call.name}:${JSON.stringify(call.input)}`;
+
+/** The call the model has made and seen fail in each of its last three steps, if any. */
+export function repeatedFailure(steps: AgentStep[]): string | undefined {
+	if (steps.length < 3) return undefined;
+	const recent = steps.slice(-3).map((step) => new Set(callsOf(step).flatMap((call) => (call.failed ? [signature(call)] : []))));
+	return [...recent[0]].find((sig) => recent[1].has(sig) && recent[2].has(sig));
+}
+
+/**
+ * Whether the work ends with changes nobody checked: "unverified" when code changed and no
+ * test, build or other check ran since, "failing" when the last check failed and nothing
+ * changed after it.
+ */
+export function checkState(steps: AgentStep[]): "none" | "unverified" | "failing" {
+	let lastChange = -1;
+	let lastCheck = -1;
+	let checkFailed = false;
+	let index = 0;
+	for (const step of steps) {
+		for (const call of callsOf(step)) {
+			index++;
+			if (CHANGES.has(call.name) && !call.failed) lastChange = index;
+			const command = (call.input as { command?: unknown } | undefined)?.command;
+			const isCheck =
+				CHECK_TOOLS.has(call.name) || (call.name === "bash" && typeof command === "string" && CHECK_COMMAND.test(command));
+			if (isCheck) {
+				lastCheck = index;
+				checkFailed = call.failed;
+			}
+		}
+	}
+	if (lastChange === -1) return "none";
+	if (lastCheck < lastChange) return "unverified";
+	return checkFailed ? "failing" : "none";
+}
+
+const LARGE_CHANGE_LINES = 60;
+const lines = (value: unknown) => (typeof value === "string" && value !== "" ? value.split("\n").length : 0);
+
+/** A big change that no helper has reviewed. */
+export function needsReview(steps: AgentStep[]): boolean {
+	let changed = 0;
+	for (const step of steps) {
+		for (const call of step.toolCalls) {
+			if (call.toolName === "task" && (call.input as { kind?: string } | undefined)?.kind === "review") return false;
+			const input = call.input as { content?: unknown; newString?: unknown; edits?: { newString?: unknown }[] } | undefined;
+			if (call.toolName === "write") changed += lines(input?.content);
+			if (call.toolName === "edit") changed += lines(input?.newString);
+			if (call.toolName === "multi_edit") changed += (input?.edits ?? []).reduce((sum, edit) => sum + lines(edit.newString), 0);
+		}
+	}
+	return changed >= LARGE_CHANGE_LINES;
+}
+
+/** Code was changed but the project notes were not updated. */
+export function notesStale(steps: AgentStep[]): boolean {
+	let changed = false;
+	for (const step of steps) {
+		for (const call of callsOf(step)) {
+			if (call.name === "update_context" && !call.failed) return false;
+			if (CHANGES.has(call.name) && !call.failed) changed = true;
+		}
+	}
+	return changed;
+}
+
+export const NUDGES = {
+	notes:
+		"[Automatic note] You changed the project but did not update its shared notes. Call update_context now for what changed (status), what comes next (plan), and any convention or decision a newcomer needs. Keep it short. If the change is too small to matter, finish without it.",
+	review:
+		"[Automatic note] This is a large change and no one has reviewed it. Call the task tool with kind review now, fix the real problems it finds, and run the checks again. If it finds nothing, finish.",
+	stuck: (call: string) =>
+		`[Automatic note] You have made this same call three times in a row and it failed each time: ${call.slice(0, 300)}. Do not run it again unchanged. Step back: read the error carefully, check your assumptions, and try a different approach, or say plainly what blocks you.`,
+	unverified:
+		"[Automatic note] You changed code but have not run a test, build, typecheck or lint since your last change. Run the checks that cover it now, and fix what they show. If this project has no way to check, say so in your summary instead.",
+	failing:
+		"[Automatic note] The last check you ran failed and you have not changed anything since. Fix the cause and run it again, or say plainly in your summary that it still fails and why.",
+};

@@ -497,6 +497,40 @@ describe("stopping a run", () => {
 });
 
 describe("listRunActivity", () => {
+	it("counts the lines a change added and removed, and passes the checklist on", async () => {
+		const { userId, runId } = await running();
+		const todos = [
+			{ content: "Edit", status: "in_progress" },
+			{ content: "Test", status: "pending" },
+		];
+		await recordStep(
+			db,
+			runId,
+			step(0, {
+				toolCalls: [
+					{ id: "e", name: "edit", input: { path: "a.ts", oldString: "one\ntwo", newString: "1\n2\n3" } },
+					{ id: "w", name: "write", input: { path: "b.ts", content: "a\nb\n" } },
+					{
+						id: "m",
+						name: "multi_edit",
+						input: { path: "c.ts", edits: [{ oldString: "x", newString: "y\nz" }, { oldString: "q", newString: "" }] },
+					},
+					{ id: "t", name: "todo", input: { todos } },
+					{ id: "r", name: "read", input: { path: "a.ts" } },
+				],
+			}),
+		);
+
+		const [first] = await listRunActivity(db, userId, [runId]);
+		expect(first?.calls).toMatchObject([
+			{ id: "e", added: 3, removed: 2 },
+			{ id: "w", added: 3 },
+			{ id: "m", added: 2, removed: 2 },
+			{ id: "t", todos },
+			{ id: "r", added: null, removed: null, todos: null },
+		]);
+	});
+
 	it("returns each step with short labels and previews, in order", async () => {
 		const { userId, runId } = await running();
 		await recordStep(
@@ -523,7 +557,7 @@ describe("listRunActivity", () => {
 
 		const second = steps[1];
 		expect(second?.text).toHaveLength(600);
-		expect(second?.calls).toEqual([
+		expect(second?.calls).toMatchObject([
 			{ id: "a", name: "read", label: "src/a.ts" },
 			{ id: "b", name: "bash", label: "pnpm test" },
 			{ id: "c", name: "grep", label: "src" },

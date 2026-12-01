@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm
 import { loadAttachments } from "./attachments";
 import { availableCredits, runCharge, settleRuns } from "./credits";
 import type { Db } from "./index";
+import { getProjectContext } from "./project-context";
 import { loadProjectSkillFiles } from "./skills";
 import {
 	type ChangedFile,
@@ -394,6 +395,8 @@ export type RunContext = {
 	envVars: { name: string; valueEncrypted: string }[];
 	/** Skills added to the project, written into the sandbox beside the repository. */
 	skills: { name: string; files: SkillFile[] }[];
+	/** The project's shared notes, which every run is told. Empty when there are none. */
+	projectNotes: string;
 };
 
 /** A message the user sent to a running run. */
@@ -484,8 +487,9 @@ export async function loadRunContext(db: Db, runId: string): Promise<RunContext 
 		.orderBy(asc(projectEnvVar.name));
 
 	const skills = await loadProjectSkillFiles(db, row.project.id);
+	const { content: projectNotes } = await getProjectContext(db, row.project.id);
 
-	return { ...row, messages, steered, envVars, skills };
+	return { ...row, messages, steered, envVars, skills, projectNotes };
 }
 
 /**
@@ -891,7 +895,17 @@ export async function loadEarlierWork(db: Db, runId: string): Promise<EarlierRun
 		.filter((row) => row.actions.length > 0);
 }
 
-export type ActivityCall = { id: string; name: string; label: string };
+export type ActivityTodo = { content: string; status: "pending" | "in_progress" | "completed" };
+export type ActivityCall = {
+	id: string;
+	name: string;
+	label: string;
+	/** Lines a change to a file added and removed, as far as the saved input shows. */
+	added?: number | null;
+	removed?: number | null;
+	/** The agent's checklist, on a call of the todo tool. */
+	todos?: ActivityTodo[] | null;
+};
 export type ActivityResult = { id: string; isError: boolean; preview: string };
 export type ActivityStep = {
 	runId: string;
@@ -928,7 +942,17 @@ export async function listRunActivity(
 					jsonb_build_object(
 						'id', t.c->>'id',
 						'name', t.c->>'name',
-						'label', left(coalesce(t.c->'input'->>'path', t.c->'input'->>'command', t.c->'input'->>'pattern', t.c->'input'->>'query', t.c->'input'->>'url', t.c->'input'->>'skill', (t.c->'input'->>'kind') || ': ' || (t.c->'input'->>'prompt'), ''), 160)
+						'label', left(coalesce(t.c->'input'->>'path', t.c->'input'->>'command', t.c->'input'->>'pattern', t.c->'input'->>'query', t.c->'input'->>'url', t.c->'input'->>'skill', t.c->'input'->>'id', (t.c->'input'->>'kind') || ': ' || (t.c->'input'->>'prompt'), ''), 160),
+						'added', case t.c->>'name'
+							when 'edit' then coalesce(array_length(string_to_array(t.c->'input'->>'newString', chr(10)), 1), 0)
+							when 'write' then coalesce(array_length(string_to_array(t.c->'input'->>'content', chr(10)), 1), 0)
+							when 'multi_edit' then (select coalesce(sum(coalesce(array_length(string_to_array(e->>'newString', chr(10)), 1), 0)), 0) from jsonb_array_elements(t.c->'input'->'edits') as e)
+						end,
+						'removed', case t.c->>'name'
+							when 'edit' then coalesce(array_length(string_to_array(t.c->'input'->>'oldString', chr(10)), 1), 0)
+							when 'multi_edit' then (select coalesce(sum(coalesce(array_length(string_to_array(e->>'oldString', chr(10)), 1), 0)), 0) from jsonb_array_elements(t.c->'input'->'edits') as e)
+						end,
+						'todos', case when t.c->>'name' = 'todo' then t.c->'input'->'todos' end
 					) order by t.ord
 				)
 				from jsonb_array_elements(${runStep.toolCalls}) with ordinality as t(c, ord)
