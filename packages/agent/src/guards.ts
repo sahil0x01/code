@@ -113,7 +113,27 @@ export function planStale(steps: AgentStep[]): boolean {
 	return changes >= PLAN_AFTER_CHANGES && lastPlan < lastChange;
 }
 
+/** What a model says when it is about to act: "Let's try...", "I'll check...", "Next I will...". */
+const ABOUT_TO_ACT =
+	/^(?:(?:ok(?:ay)?|now|so|next|then|alright)\b[,:]?\s+)*(?:let(?:'|\u2019)?s|let me|i(?:'|\u2019)ll|i will|i(?:'|\u2019)m going to|i am going to|going to|i need to|i should|i can try|we(?:'|\u2019)ll|we can|trying)\b/i;
+
+/**
+ * The step ended the turn with words about what comes next and no tool call, as in "The site
+ * returned nothing. Let's try fetching it directly." The model meant to carry on; the run would
+ * otherwise end there as if it were done.
+ */
+export function announcedWithoutActing(step: AgentStep): boolean {
+	if (step.finishReason !== "stop" || step.toolCalls.length > 0) return false;
+	const text = step.text.trim();
+	if (!text) return false;
+	if (text.endsWith(":")) return true;
+	const last = text.split(/(?<=[.!?])\s+|\n+/).at(-1) ?? "";
+	return ABOUT_TO_ACT.test(last.trim().replace(/^[-*>\s]+/, ""));
+}
+
 export const NUDGES = {
+	announced:
+		"[Automatic note] You said what you would do next but made no tool call, so the run was about to end. Make the call now. If you are actually finished, say so plainly in a short summary.",
 	plan:
 		"[Automatic note] This chat's plan is out of date. Call write_plan now with the whole plan: tick the steps you finished, add what you learned or decided, and list what is left. If you never wrote one, write it from what you did. Then finish.",
 	notes:

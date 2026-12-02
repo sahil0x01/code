@@ -22,7 +22,7 @@ import {
 	trimmed,
 } from "./compact";
 import { ToolError } from "./errors";
-import { checkState, NUDGES, needsReview, notesStale, planStale, repeatedFailure } from "./guards";
+import { announcedWithoutActing, checkState, NUDGES, needsReview, notesStale, planStale, repeatedFailure } from "./guards";
 import { readWithGuidance } from "./guidance";
 import { SYSTEM_PROMPT } from "./prompt";
 import { taskTool } from "./task";
@@ -194,6 +194,7 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 	// Used to ask the model to check its work when it tries to finish without having done so.
 	const steering = options.steering ?? createSteering();
 	let finishNudges = 0;
+	let announcedNudges = 0;
 	let stuckNudges = 0;
 	const nudged = new Set<string>();
 
@@ -295,6 +296,12 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 		onStepEnd: async (step) => {
 			steps.push(step as AgentStep);
 			await options.onStep?.(step as AgentStep);
+			// A model that says "Let's try X." and stops would end the run mid-task.
+			if (announcedNudges < 3 && !overBudget() && announcedWithoutActing(step as AgentStep)) {
+				announcedNudges++;
+				void steering.steer(NUDGES.announced);
+				return;
+			}
 			// The model is about to finish. If its last changes were never checked, say so once
 			// or twice: a message that arrives now makes the agent carry on.
 			if (step.finishReason === "stop" && !options.readOnly && options.checkBeforeFinish !== false && finishNudges < 4 && !overBudget()) {

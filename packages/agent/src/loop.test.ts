@@ -68,6 +68,32 @@ describe("checking before finishing", () => {
 	});
 });
 
+describe("announcing a step without taking it", () => {
+	it("tells the model to make the call when it says it will and stops", async () => {
+		const model = new MockLanguageModelV4({
+			doGenerate: [
+				answer("The site returned no results and may be private. Let's try fetching directly."),
+				bash("ls"),
+				answer("Listed the folder."),
+			],
+		});
+		const result = await runAgent({ model, sandbox: fake(), messages: ask });
+		expect(sent(model, 1)).toContain("made no tool call");
+		expect(model.doGenerateCalls).toHaveLength(3);
+		expect(result.text).toBe("Listed the folder.");
+	});
+
+	it("leaves a finished answer alone, and gives up after a few tries", async () => {
+		const done = new MockLanguageModelV4({ doGenerate: [answer("All done. The note is in place.")] });
+		await runAgent({ model: done, sandbox: fake(), messages: ask });
+		expect(done.doGenerateCalls).toHaveLength(1);
+
+		const stuck = new MockLanguageModelV4({ doGenerate: Array.from({ length: 6 }, () => answer("Let me look.")) });
+		await runAgent({ model: stuck, sandbox: fake(), messages: ask });
+		expect(stuck.doGenerateCalls).toHaveLength(4);
+	});
+});
+
 describe("a call that keeps failing", () => {
 	it("tells the model to change approach after three identical failures", async () => {
 		const model = new MockLanguageModelV4({
