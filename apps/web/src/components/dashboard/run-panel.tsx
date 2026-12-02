@@ -126,7 +126,7 @@ export function RunPanel({
 	const cost = run.modelCost + run.sandboxCost + run.webCost;
 	const facts = [
 		steps.length > 0 && `${steps.length} ${steps.length === 1 ? "step" : "steps"}`,
-		run.startedAt && durationSince(run.startedAt, run.finishedAt),
+		run.startedAt && (active ? durationSince(run.startedAt, run.finishedAt) : `worked for ${durationSince(run.startedAt, run.finishedAt)}`),
 		run.inputTokens > 0 &&
 			`${formatTokens(run.inputTokens)} in${detail(run.cachedInputTokens, "cached")}`,
 		run.outputTokens > 0 &&

@@ -29,6 +29,10 @@ How to build, test and write code here. Decisions that were made.
 
 What works, what changed lately, where the work stands.
 
+## Done
+
+A short log of finished work, newest first.
+
 ## Plan
 
 What comes next, in order.

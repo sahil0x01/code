@@ -8,6 +8,8 @@ import {
 	getModelSource,
 	listConnections,
 	listProjectSkills,
+	getProjectContext,
+	MAX_CONTEXT_CHARS,
 } from "@prefill/db";
 import { readSuggestion, SUGGEST_SKILL, type SkillSuggestion } from "@prefill/agent/skill-format";
 import { isImage } from "@prefill/models/media";
@@ -21,6 +23,7 @@ import { ChangesPanel } from "@/components/dashboard/changes-panel";
 import { ChatThread } from "@/components/dashboard/chat-thread";
 import { ChatWorkspace } from "@/components/dashboard/chat-workspace";
 import { FileBrowser } from "@/components/dashboard/file-browser";
+import { NotesPanel } from "@/components/dashboard/notes-panel";
 import { MarkSeen } from "@/components/dashboard/mark-seen";
 import { Markdown } from "@/components/dashboard/markdown";
 import { PullBar } from "@/components/dashboard/pull-bar";
@@ -85,16 +88,21 @@ function MessageView({ message, files = [] }: { message: Message; files?: Attach
 		const bubble = (
 			<div
 				title={sent}
-				className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words border border-border bg-surface-2 px-4 py-2.5 text-[15px] leading-relaxed"
+				className="flex gap-3 border-l-2 border-ink bg-surface-2 px-4 py-2.5 text-[15px] leading-relaxed"
 			>
-				<span className="sr-only">You: </span>
-				{message.content}
-				{files.length > 0 && <AttachedFiles files={files} />}
+				<span aria-hidden="true" className="select-none font-mono text-muted">
+					&gt;
+				</span>
+				<div className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+					<span className="sr-only">You: </span>
+					{message.content}
+					{files.length > 0 && <AttachedFiles files={files} />}
+				</div>
 			</div>
 		);
 		if (message.steeredRunId === null) return bubble;
 		return (
-			<div className="flex flex-col items-end gap-1">
+			<div className="flex flex-col gap-1">
 				<span className="font-mono text-xs text-subtle">{steeredNote(message.steeredStep)}</span>
 				{bubble}
 			</div>
@@ -141,7 +149,7 @@ export default async function ChatPage({
 	const chat = await getChatForUser(db, session.user.id, id);
 	if (!chat) notFound();
 
-	const [messages, runs, overlaps, connections, attached, source, projectSkills] = await Promise.all([
+	const [messages, runs, overlaps, connections, attached, source, projectSkills, notes] = await Promise.all([
 		listMessages(db, session.user.id, chat.id),
 		listRuns(db, session.user.id, chat.id),
 		listOverlaps(db, session.user.id, chat.id),
@@ -149,6 +157,7 @@ export default async function ChatPage({
 		listAttachments(db, session.user.id, chat.id),
 		getModelSource(db, session.user.id),
 		listProjectSkills(db, chat.projectId),
+		getProjectContext(db, chat.projectId),
 	]);
 	const activity = await listRunActivity(
 		db,
@@ -393,6 +402,16 @@ export default async function ChatPage({
 							/>
 						</div>
 					</>
+				}
+				notes={
+					<NotesPanel
+						projectId={chat.projectId}
+						content={notes.content}
+						version={notes.version}
+						updatedBy={notes.updatedBy}
+						updatedAt={notes.updatedAt ? notes.updatedAt.toLocaleString("en") : null}
+						maxChars={MAX_CONTEXT_CHARS}
+					/>
 				}
 				files={
 					<FileBrowser

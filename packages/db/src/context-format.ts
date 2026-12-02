@@ -3,6 +3,7 @@ export const CONTEXT_SECTIONS = {
 	overview: "Overview",
 	conventions: "Conventions",
 	status: "Current status",
+	done: "Done",
 	plan: "Plan",
 	questions: "Open questions",
 } as const;
