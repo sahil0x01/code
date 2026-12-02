@@ -82,6 +82,7 @@ import { recordingKey, screenshotKey } from "@prefill/storage";
 import type { LanguageModel, UserModelMessage } from "ai";
 import { attachFiles } from "./attachments";
 import { checkAppTool } from "./check-app";
+import { describeDetected, type Detected, findProject, startTimeoutFor } from "./detect-app";
 import { liveWriter } from "./live";
 import { withEarlierWork, workSummary } from "./memory";
 import { expandMessage } from "./message";
@@ -536,7 +537,7 @@ async function perform(
 
 	// A run that can change things may need proof, which is recorded in a browser.
 	let image = deps.image;
-	let app: { startCommand: string; port: number } | undefined;
+	let app: { startCommand: string; port: number; startTimeoutMs?: number } | undefined;
 	let browser = false;
 	let browserProblem: string | undefined;
 	const startable = !readOnly && project.startCommand !== null && project.appPort !== null;
@@ -544,7 +545,10 @@ async function perform(
 		try {
 			image = await deps.browserImage();
 			browser = true;
-			if (startable) app = { startCommand: project.startCommand ?? "", port: project.appPort ?? 0 };
+			if (startable) {
+				const startCommand = project.startCommand ?? "";
+				app = { startCommand, port: project.appPort ?? 0, startTimeoutMs: startTimeoutFor(startCommand) };
+			}
 		} catch (error) {
 			browserProblem = `The browser sandbox could not be prepared: ${redact.text(describe(error))}`;
 		}
@@ -555,6 +559,14 @@ async function perform(
 	track(sandbox, deps.sandboxHourlyCost?.[browser ? "browser" : "plain"] ?? 0);
 	await clearRunWaiting(deps.db, runId, attempt);
 	const workspace = await prepareWorkspace(sandbox, spec);
+	// A project nobody configured is read from its files, so its proof is the app and not a page of text.
+	let appGuessed = false;
+	let detected: Detected | null = null;
+	if (!readOnly) detected = await findProject(sandbox);
+	if (browser && !app && detected?.app) {
+		app = detected.app;
+		appGuessed = true;
+	}
 	// A branch that was never saved starts from the base, so there is nothing to merge.
 	const merge: BaseMerge | undefined = !context.run.updateBase
 		? undefined
@@ -843,6 +855,7 @@ async function perform(
 				steps: agent.steps,
 				baseSha: reviewBase ?? workspace.headSha,
 				app,
+				appGuessed,
 				env,
 				redact: redact.text,
 				signal: abort,
@@ -954,7 +967,7 @@ async function perform(
 				instructions: instructionsFor(
 					context,
 					branch,
-					setup,
+					[setup, describeDetected(detected)].filter(Boolean).join("\n") || undefined,
 					before.steps > 0,
 					recorder ? proofInstructions(app) : undefined,
 					rules,

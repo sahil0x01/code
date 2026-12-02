@@ -34,7 +34,7 @@ When a change has both, write the script; it can call the API through \`page.req
  */
 export async function demoGap(
 	sandbox: Sandbox,
-	input: { app?: { startCommand: string; port: number }; env: Record<string, string>; changed: string[]; signal: AbortSignal },
+	input: { app?: { startCommand: string; port: number; startTimeoutMs?: number }; env: Record<string, string>; changed: string[]; signal: AbortSignal },
 ): Promise<string | null> {
 	if (!changesCode(input.changed) || input.signal.aborted) return null;
 	const script = input.app ? await readText(sandbox, SCRIPT_PATH).catch(() => undefined) : undefined;
@@ -73,7 +73,9 @@ export type ProofInput = {
 	steps: AgentStep[];
 	/** The commit the run started from. */
 	baseSha: string;
-	app?: { startCommand: string; port: number };
+	app?: { startCommand: string; port: number; startTimeoutMs?: number };
+	/** The start command and port were read from the repository, not set on the project. */
+	appGuessed?: boolean;
 	env: Record<string, string>;
 	redact(text: string): string;
 	signal: AbortSignal;
@@ -140,14 +142,16 @@ const APP_PID = `${APP_DIR}/app.pid`;
 const MAX_LOG_CHARS = 4_000;
 
 /** Starts the app in the background, so commands can call it. Null when it is up, else why not. */
-async function startApp(sandbox: Sandbox, app: { startCommand: string; port: number }, input: ProofInput) {
+async function startApp(sandbox: Sandbox, app: { startCommand: string; port: number; startTimeoutMs?: number }, input: ProofInput) {
 	await sandbox.exec(
 		`mkdir -p ${APP_DIR} && (setsid sh -c ${shellQuote(app.startCommand)} > ${APP_LOG} 2>&1 < /dev/null & echo $! > ${APP_PID})`,
 		{ env: input.env, signal: input.signal, timeoutMs: 30_000 },
 	);
+	// A compiled project builds on its first start, which takes minutes.
+	const seconds = Math.ceil((app.startTimeoutMs ?? 90_000) / 1000);
 	const ready = await sandbox.exec(
-		`for i in $(seq 1 60); do curl -s -o /dev/null --max-time 2 http://localhost:${app.port} && exit 0; sleep 1; done; exit 1`,
-		{ signal: input.signal, timeoutMs: 90_000 },
+		`for i in $(seq 1 ${seconds}); do curl -s -o /dev/null --max-time 2 http://localhost:${app.port} && exit 0; sleep 1; done; exit 1`,
+		{ signal: input.signal, timeoutMs: seconds * 1000 + 15_000 },
 	);
 	return ready.exitCode === 0 ? null : "The app did not answer on its port in time.";
 }
@@ -202,14 +206,49 @@ export async function commandSection(sandbox: Sandbox, input: ProofInput) {
 	return { passed, sections, asked: true };
 }
 
+// Files nobody reviews line by line: they would fill the page and hide the change.
+const NOISE_PATHS = [
+	"*.lock",
+	"*-lock.json",
+	"*lock.yaml",
+	"*.min.js",
+	"*.min.css",
+	"*.map",
+	"*.db",
+	"*.sqlite",
+	"*.sqlite3",
+	"*.eml",
+	"*.wasm",
+	"vendor/**",
+	"node_modules/**",
+	"dist/**",
+	"target/**",
+];
+export const diffCommand = (baseSha: string) => {
+	const excluded = NOISE_PATHS.map((glob) => shellQuote(`:(exclude,glob)**/${glob}`)).join(" ");
+	const paths = `-- . ${excluded}`;
+	return `git diff --stat ${shellQuote(baseSha)} ${paths} && git diff ${shellQuote(baseSha)} ${paths}`;
+};
+
+const MAX_FILE_DIFF_CHARS = 1_500;
+
+/** One huge file (a bundled script, generated code) must not use up the room the other files need. */
+export function capPerFile(diff: string) {
+	return diff
+		.split(/^(?=diff --git )/m)
+		.map((part) => {
+			if (part.length <= MAX_FILE_DIFF_CHARS) return part;
+			return `${part.slice(0, MAX_FILE_DIFF_CHARS)}\n[this file's diff is cut: ${part.length - MAX_FILE_DIFF_CHARS} more characters]\n`;
+		})
+		.join("");
+}
+
 async function changeSection(sandbox: Sandbox, input: ProofInput): Promise<Section> {
-	const result = await sandbox.exec(
-		`git diff --stat ${shellQuote(input.baseSha)} -- && git diff ${shellQuote(input.baseSha)} --`,
-	);
+	const result = await sandbox.exec(diffCommand(input.baseSha));
 	const text = result.exitCode === 0 ? result.stdout.trim() : "";
 	return {
 		heading: "Changes",
-		blocks: text ? [{ title: "", text: clip(input.redact(text), MAX_DIFF_CHARS) }] : [],
+		blocks: text ? [{ title: "", text: clip(input.redact(capPerFile(text)), MAX_DIFF_CHARS) }] : [],
 	};
 }
 

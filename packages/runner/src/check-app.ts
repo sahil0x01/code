@@ -9,6 +9,7 @@ const MAX_SNAPSHOT_CHARS = 8000;
 export type AppUnderTest = {
 	startCommand: string;
 	port: number;
+	startTimeoutMs?: number;
 	env?: Record<string, string>;
 };
 
