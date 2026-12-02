@@ -21,8 +21,8 @@ const EXEC_API = "https://sandbox.agent37.app/v1";
 const DEFAULT_WORKDIR = "/home/node/workspace";
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const LABEL = "prefill";
-// The smallest shape on offer.
-const RESOURCES = { cpu: 2, memory: 4, disk: 4 };
+// The smallest shape on offer, with the disk raised so Rust and Node builds fit. Disk does not count against the memory quota.
+const RESOURCES = { cpu: 2, memory: 4, disk: 12 };
 // A sleeping sandbox is billed for its disk only. This catches one whose worker died.
 const IDLE_SECONDS = 300;
 // The exec call gives up after 15 minutes while the command keeps going.

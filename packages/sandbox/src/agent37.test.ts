@@ -47,7 +47,7 @@ describe("Agent37Driver requests", () => {
 				network: { allow: ["github.com"] },
 				metadata: { app: "prefill" },
 				auto_sleep: true,
-				resources: { cpu: 2, memory: 4, disk: 4 },
+				resources: { cpu: 2, memory: 4, disk: 12 },
 			},
 		});
 		expect(sent[1]?.url).toBe("https://sandbox.agent37.app/v1/instances/box1/exec");
