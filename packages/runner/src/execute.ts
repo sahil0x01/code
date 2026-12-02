@@ -300,7 +300,7 @@ function instructionsFor(
 	if (notes.canUpdate) {
 		lines.push(
 			notes.text
-				? "Before you finish a run that changed the project or taught you something lasting, update the notes with update_context: status (what changed and where things stand), plan (what comes next, in order) and any convention or decision a newcomer needs. Keep sections short and remove what is done. Skip it for trivial changes and for questions."
+				? "Before you finish a run that changed the project or taught you something lasting, update the notes with update_context: status (where things stand), done (one short line for what this run finished, with today's date), plan (what comes next, in order, with finished items removed) and any convention or decision a newcomer needs. Keep sections short and remove what is done. Skip it for trivial changes and for questions."
 				: "The project has no shared notes yet. When you have learned how it is laid out, how to build and test it, or what should happen next, start them with update_context (overview, conventions, status, plan). Keep them short.",
 		);
 	}
