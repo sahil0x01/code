@@ -165,6 +165,8 @@ export type Recorder = {
 		chatId: string;
 		runId: string;
 		passed: boolean;
+		/** The files themselves, so the PR can keep them after the app's copy expires. */
+		files?: { video: Uint8Array; shots: { bytes: Uint8Array; label: string }[] };
 	}): Promise<void>;
 };
 
@@ -787,6 +789,7 @@ async function perform(
 			message,
 			detail: redact.text(detail),
 		});
+		let files: { video: Uint8Array; shots: { bytes: Uint8Array; label: string }[] } | undefined;
 		const record = async (): Promise<RunRecording | null> => {
 			const changed = lastFiles.map((file) => file.path);
 			// Nothing is said about missing proof unless there was code to prove.
@@ -818,6 +821,16 @@ async function perform(
 				if (!problem) screenshots.push({ key: shotKey, label: redact.text(shot.label) });
 			}
 			const { passed, error, durationMs, bytes, kind } = proof;
+			// Read now, while the sandbox is still there; used only if the PR is linked.
+			files = await (async () => ({
+				video: await sandbox.readFile(proof.path),
+				shots: await Promise.all(
+					proof.shots.map(async (shot) => ({
+						bytes: await sandbox.readFile(shot.path),
+						label: redact.text(shot.label),
+					})),
+				),
+			}))().catch(() => undefined);
 			return {
 				status: "recorded",
 				key,
@@ -855,6 +868,7 @@ async function perform(
 						chatId: chat.id,
 						runId,
 						passed: recording.passed,
+						files,
 					})
 					.catch((error) => console.warn("could not link the recording", describe(error)));
 			}

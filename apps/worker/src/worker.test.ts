@@ -120,14 +120,54 @@ describe("createPullRequestOpener", () => {
 
 describe("recording link", () => {
 	it("adds a section once and replaces it later, keeping the rest", () => {
-		const first = withRecordingSection("What changed.", "https://app.test/a", true);
-		const second = withRecordingSection(`${first}\n\nReviewer note`, "https://app.test/b", false);
+		const first = withRecordingSection("What changed.", { passed: true, appLink: "https://app.test/a" });
+		const second = withRecordingSection(`${first}\n\nReviewer note`, { passed: false, appLink: "https://app.test/b" });
 		expect(second).toContain("What changed.");
 		expect(second).toContain("Reviewer note");
 		expect(second).toContain("https://app.test/b");
 		expect(second).toContain("checks failed");
 		expect(second).not.toContain("https://app.test/a");
 		expect(second.match(/### Proof/g)).toHaveLength(1);
+	});
+
+	it("shows the screenshots and video from the repository", () => {
+		const body = withRecordingSection("A", {
+			passed: true,
+			video: "https://github.com/o/r/blob/abc/pr-2/video.webm?raw=true",
+			shots: [{ label: "The [page]", url: "https://github.com/o/r/blob/abc/pr-2/shot-1.png?raw=true" }],
+			appLink: "https://app.test/a",
+		});
+		expect(body).toContain("![The page](https://github.com/o/r/blob/abc/pr-2/shot-1.png?raw=true)");
+		expect(body).toContain("[Watch the video](https://github.com/o/r/blob/abc/pr-2/video.webm?raw=true)");
+		expect(body).not.toContain("app.test");
+	});
+
+	it("saves the files on the proof branch and links them", async () => {
+		const calls: { url: string; method?: string }[] = [];
+		const fetcher = (async (url: string, init: { method?: string }) => {
+			calls.push({ url: url.replace("https://api.github.com", ""), method: init.method });
+			if (url.endsWith("/git/ref/heads/prefill-proof")) return new Response("{}", { status: 404 });
+			return new Response(JSON.stringify({ sha: "abc", body: "B" }), { status: 200 });
+		}) as unknown as typeof fetch;
+		await createRecordingLinker(async () => "token", undefined, fetcher)({
+			installationId: 1,
+			repository: "me/repo",
+			number: 2,
+			chatId: "c",
+			runId: "r",
+			passed: true,
+			files: { video: new Uint8Array([1]), shots: [{ bytes: new Uint8Array([2]), label: "x" }] },
+		});
+		expect(calls.map((c) => `${c.method ?? "GET"} ${c.url}`)).toEqual([
+			"GET /repos/me/repo/pulls/2",
+			"GET /repos/me/repo/git/ref/heads/prefill-proof",
+			"POST /repos/me/repo/git/blobs",
+			"POST /repos/me/repo/git/blobs",
+			"POST /repos/me/repo/git/trees",
+			"POST /repos/me/repo/git/commits",
+			"POST /repos/me/repo/git/refs",
+			"PATCH /repos/me/repo/pulls/2",
+		]);
 	});
 
 	it("updates only the PR description", async () => {

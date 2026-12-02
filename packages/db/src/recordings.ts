@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "./index";
 import { recordingDeletion, run } from "./schema";
 
-export const RECORDING_RETENTION_DAYS = 30;
+export const RECORDING_RETENTION_DAYS = 7;
 
 /** For a video that was uploaded but never saved on a run. */
 export async function queueRecordingDeletion(db: Db, key: string) {
