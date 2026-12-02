@@ -348,13 +348,41 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		expect(systemPrompt(again)).toContain("Login page added.");
 	});
 
-	it("does not let a planning run change the notes", async () => {
-		const first = await setup({ message: "Plan it" });
+	it("keeps the chat's plan between runs and tells the agent to carry on from it", async () => {
+		const first = await setup({ message: "Build billing" });
+		const model = new MockLanguageModelV4({
+			doGenerate: [
+				toolCalls({
+					name: "write_plan",
+					input: { content: "## Goal\nBilling\n## Steps\n- [x] schema\n- [ ] invoices page" },
+				}),
+				answer("Schema done."),
+			],
+		});
+		await executeRun(deps(model, { checkBeforeFinish: false }), first.runId);
+		expect(systemPrompt(model)).toContain("write it before you change anything");
+		expect(systemPrompt(model)).not.toContain("<chat_plan>");
+		const [saved] = await db.select({ plan: chat.plan }).from(chat).where(eq(chat.id, first.chatId));
+		expect(saved?.plan).toContain("- [ ] invoices page");
+
+		// The next run in the same chat starts from it.
+		const next = await followUp(first.userId, first.chatId, "Continue");
+		const again = new MockLanguageModelV4({ doGenerate: [answer("On it.")] });
+		await executeRun(deps(again), next.runId);
+		const prompt = systemPrompt(again);
+		expect(prompt).toContain("<chat_plan>");
+		expect(prompt).toContain("- [ ] invoices page");
+	});
+
+	it("lets a read-only turn keep the notes and plan, but not start building", async () => {
+		const first = await setup({ message: "Plan it. We always deploy to the prefill VPS." });
 		await db.update(runTable).set({ planOnly: true }).where(eq(runTable.id, first.runId));
 		const model = new MockLanguageModelV4({ doGenerate: [answer("Plan.")] });
 		await executeRun(deps(model), first.runId);
-		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name)).not.toContain("update_context");
-		expect(systemPrompt(model)).not.toContain("update_context");
+		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name)).toContain("update_context");
+		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name)).toContain("write_plan");
+		expect(systemPrompt(model)).toContain("this turn is read-only, so change it only to record what the user decided.");
+		expect(systemPrompt(model)).not.toContain("write it before you change anything");
 	});
 
 	it("attaches a mentioned file, and reviews the whole branch without changing it", async () => {
@@ -377,7 +405,7 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 
 		expect(await executeRun(deps(model), next.runId)).toMatchObject({ status: "succeeded" });
 
-		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["glob", "grep", "list", "read", "task"]);
+		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["glob", "grep", "list", "read", "task", "update_context", "write_plan"]);
 		// The helper sees what an earlier run changed.
 		expect(JSON.stringify(model.doGenerateCalls[1]?.prompt)).toContain("from run one");
 		expect((await remote.git(`rev-parse ${first.branch}`)).stdout).toBe(before);
@@ -1201,7 +1229,7 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		const result = await executeRun(deps(model), runId);
 
 		expect(result).toMatchObject({ status: "succeeded" });
-		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["glob", "grep", "list", "read", "task"]);
+		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["glob", "grep", "list", "read", "task", "update_context", "write_plan"]);
 		expect((await remote.git(`rev-parse --verify ${branch}`)).exitCode).not.toBe(0);
 		expect((await listMessages(db, userId, chatId)).at(-1)?.content).toBe("Plan: edit README.md.");
 		expect((await getChatForUser(db, userId, chatId))?.workingBranch).toBeNull();
@@ -1249,17 +1277,17 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		expect(row?.verification?.output).not.toContain("s3cr3t-key-value");
 	});
 
-	it("does not run the tests unless asked, or when the project has no test command", async () => {
-		const notAsked = await setup({ testCommand: "echo ran > ran.txt" });
-		const noCommand = await setup({ verify: true });
+	it("runs the tests after every run that can change things, and none when the project has no test command", async () => {
+		const withTests = await setup({ testCommand: "echo ran > ran.txt" });
+		const noCommand = await setup({});
 		const model = () => new MockLanguageModelV4({ doGenerate: async () => answer("Done.") });
 
-		await executeRun(deps(model()), notAsked.runId);
+		await executeRun(deps(model()), withTests.runId);
 		await executeRun(deps(model()), noCommand.runId);
 
-		expect((await listRuns(db, notAsked.userId, notAsked.chatId))[0]?.verification).toBeNull();
+		const [ran] = await listRuns(db, withTests.userId, withTests.chatId);
+		expect(ran?.verification).toMatchObject({ command: "echo ran > ran.txt", exitCode: 0 });
 		expect((await listRuns(db, noCommand.userId, noCommand.chatId))[0]?.verification).toBeNull();
-		expect((await remote.git(`show ${notAsked.branch}:ran.txt`)).exitCode).not.toBe(0);
 	});
 
 	it("stops the tests when the user asks to stop", async () => {

@@ -4,7 +4,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { buttonClass } from "@/components/ui/styles";
 import { formatCost, formatTokens } from "@/lib/format";
 import { durationSince } from "@/lib/time";
-import { RunActivity } from "./run-activity";
+import { RunActivity, type SteeredItem } from "./run-activity";
 import { RunStatusBadge } from "./run-status";
 
 export type RunRow = Awaited<ReturnType<typeof listRuns>>[number];
@@ -112,6 +112,7 @@ export function RunPanel({
 	ahead,
 	canPlay,
 	steering = false,
+	steered = [],
 }: {
 	chatId: string;
 	canPlay: boolean;
@@ -120,6 +121,8 @@ export function RunPanel({
 	ahead: number;
 	/** Sent to steer the run that is working now, which has not read it yet. */
 	steering?: boolean;
+	/** Messages the agent read while it worked, shown among the steps where it read them. */
+	steered?: SteeredItem[];
 }) {
 	const active = run.status === "queued" || run.status === "running";
 	const detail = (count: number, note: string) => (count > 0 ? ` (${formatTokens(count)} ${note})` : "");
@@ -145,6 +148,7 @@ export function RunPanel({
 				running={run.status === "running"}
 				startedAt={run.startedAt}
 				steps={steps}
+				steered={steered}
 				summary={
 					<>
 						<RunStatusBadge status={run.status} ahead={ahead} />
@@ -174,7 +178,7 @@ export function RunPanel({
 				</p>
 			)}
 
-			{run.verify && !active && <Verification verification={run.verification} />}
+			{run.verification && !active && <Verification verification={run.verification} />}
 
 			{!active && <Proof chatId={chatId} run={run} canPlay={canPlay} />}
 		</div>

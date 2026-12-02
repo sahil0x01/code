@@ -213,6 +213,8 @@ export const project = pgTable(
 		appPort: integer("app_port"),
 		// Whether the agent may search the web and read pages while working on this project.
 		webAccess: boolean("web_access").notNull().default(true),
+		// Whether the agent may add skills to the project itself, instead of only suggesting them.
+		autoAddSkills: boolean("auto_add_skills").notNull().default(false),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -305,6 +307,9 @@ export const chat = pgTable(
 			.notNull()
 			.references(() => project.id, { onDelete: "cascade" }),
 		title: text("title").notNull(),
+		// The agent's working plan for this chat: what was asked, decisions, steps and what is done.
+		plan: text("plan").notNull().default(""),
+		planUpdatedAt: timestamp("plan_updated_at", { withTimezone: true }),
 		baseBranch: text("base_branch").notNull(),
 		workingBranch: text("working_branch"),
 		// The GitHub issue the chat was started from. Its pull request closes it.

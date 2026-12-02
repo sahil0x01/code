@@ -1,6 +1,7 @@
 /** The project notes are one markdown document with these sections, in this order. */
 export const CONTEXT_SECTIONS = {
 	overview: "Overview",
+	preferences: "Preferences",
 	conventions: "Conventions",
 	status: "Current status",
 	done: "Done",

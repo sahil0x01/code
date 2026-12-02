@@ -13,11 +13,9 @@ import {
 } from "@prefill/db";
 import { readSuggestion, SUGGEST_SKILL, type SkillSuggestion } from "@prefill/agent/skill-format";
 import { isImage } from "@prefill/models/media";
-import { isOwnModelKey } from "@prefill/models/providers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { approvePlan } from "@/actions/chats";
 import { AutoRefresh } from "@/components/dashboard/auto-refresh";
 import { ChangesPanel } from "@/components/dashboard/changes-panel";
 import { ChatThread } from "@/components/dashboard/chat-thread";
@@ -30,8 +28,6 @@ import { PullBar } from "@/components/dashboard/pull-bar";
 import { RunPanel } from "@/components/dashboard/run-panel";
 import { SkillSuggestions } from "@/components/dashboard/skill-suggestions";
 import { Disclosure } from "@/components/ui/disclosure";
-import { buttonClass } from "@/components/ui/styles";
-import { SubmitButton } from "@/components/ui/submit-button";
 import { DEFAULT_REASONING, ownModelOptions, startingModel } from "@/lib/chat";
 import { formatCost } from "@/lib/format";
 import { db } from "@/server/db";
@@ -78,8 +74,8 @@ function AttachedFiles({ files }: { files: Attached[] }) {
 
 /** When the agent read a message sent while it worked. */
 function steeredNote(step: number | null) {
-	if (step === null || step === 0) return "Steered the agent before its first step";
-	return `Steered the agent after step ${step}`;
+	if (step === null || step === 0) return "You steered the agent before its first step";
+	return `You steered the agent after step ${step}`;
 }
 
 function MessageView({ message, files = [] }: { message: Message; files?: Attached[] }) {
@@ -211,8 +207,6 @@ export default async function ChatPage({
 		runs.at(-1)?.model,
 	);
 	const defaultReasoning = runs.at(-1)?.reasoning ?? DEFAULT_REASONING;
-	const modelRemoved =
-		isOwnModelKey(defaultModel) && !ownModels.some((model) => model.key === defaultModel);
 	const tests = runs.findLast((run) => run.verification)?.verification;
 	const testsPassed = tests && tests.exitCode === 0 && !tests.timedOut;
 	// A new step, status or PR can mean new commits on the branch.
@@ -300,16 +294,18 @@ export default async function ChatPage({
 												steps={stepsByRun.get(run.id) ?? []}
 												ahead={unfinished.findIndex((other) => other.id === run.id)}
 												steering={run.steer && run.status === "queued" && running !== undefined}
+													steered={(steeredByRun.get(run.id) ?? []).map((steered) => ({
+														id: steered.id,
+														step: steered.steeredStep ?? 0,
+														node: (
+															<MessageView
+																message={steered}
+																files={attached.filter((file) => file.messageId === steered.id)}
+															/>
+														),
+													}))}
 											/>
 										)}
-										{run &&
-											(steeredByRun.get(run.id) ?? []).map((steered) => (
-												<MessageView
-													key={steered.id}
-													message={steered}
-													files={attached.filter((file) => file.messageId === steered.id)}
-												/>
-											))}
 										{run &&
 											(answersByRun.get(run.id) ?? []).map((answer) => (
 												<MessageView key={answer.id} message={answer} />
@@ -326,15 +322,6 @@ export default async function ChatPage({
 								);
 							})}
 						</ol>
-						{chat.connected && !chat.merged && unfinished.length === 0 && runs.at(-1)?.planOnly && runs.at(-1)?.status === "succeeded" && !modelRemoved && (
-							<form action={approvePlan} className="mt-6 flex flex-wrap items-center gap-3">
-								<input type="hidden" name="chatId" value={chat.id} />
-								<SubmitButton className={buttonClass()} pending="Starting...">
-									Approve and build
-								</SubmitButton>
-								<span className="text-sm text-muted">Or reply to change the plan, with the plan option on.</span>
-							</form>
-						)}
 					</ChatThread>
 				}
 				composer={
@@ -405,6 +392,8 @@ export default async function ChatPage({
 				}
 				notes={
 					<NotesPanel
+						plan={chat.plan}
+						planUpdatedAt={chat.planUpdatedAt ? chat.planUpdatedAt.toLocaleString("en") : null}
 						projectId={chat.projectId}
 						content={notes.content}
 						version={notes.version}

@@ -50,7 +50,8 @@ describe("expandMessage", () => {
 	it("spells out commands and skills", async () => {
 		const { sandbox } = fake({});
 		expect(await expandMessage(sandbox, "/init", skills)).toContain("Write AGENTS.md");
-		expect(await expandMessage(sandbox, "/plan add dark mode", skills)).toBe("add dark mode");
+		// A word that is neither a command nor a skill is left as it was written.
+		expect(await expandMessage(sandbox, "/test add dark mode", skills)).toBe("/test add dark mode");
 		const out = await expandMessage(sandbox, "/release for version 2", skills);
 		expect(out).toContain('Use the skill "release-notes": read .agents/skills/release/SKILL.md first');
 		expect(out).toContain("for version 2");

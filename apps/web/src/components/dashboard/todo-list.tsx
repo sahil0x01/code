@@ -4,8 +4,8 @@ import { Disclosure } from "@/components/ui/disclosure";
 function Mark({ status }: { status: ActivityTodo["status"] }) {
 	if (status === "completed") {
 		return (
-			<span aria-hidden="true" className="flex size-3.5 shrink-0 items-center justify-center bg-green text-[10px] leading-none text-background">
-				✓
+			<span aria-hidden="true" className="flex size-3.5 shrink-0 items-center justify-center bg-green">
+				<span className="pixel-check size-2.5 bg-background" />
 			</span>
 		);
 	}

@@ -98,6 +98,7 @@ export default async function ProjectPage({
 						appPort: project.appPort?.toString() ?? "",
 					})}
 					webAccess={project.webAccess}
+					autoAddSkills={project.autoAddSkills}
 					suggested={suggestion !== null}
 				/>
 			</section>

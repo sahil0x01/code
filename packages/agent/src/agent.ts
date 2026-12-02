@@ -22,7 +22,7 @@ import {
 	trimmed,
 } from "./compact";
 import { ToolError } from "./errors";
-import { checkState, NUDGES, needsReview, notesStale, repeatedFailure } from "./guards";
+import { checkState, NUDGES, needsReview, notesStale, planStale, repeatedFailure } from "./guards";
 import { readWithGuidance } from "./guidance";
 import { SYSTEM_PROMPT } from "./prompt";
 import { taskTool } from "./task";
@@ -299,15 +299,18 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 			// or twice: a message that arrives now makes the agent carry on.
 			if (step.finishReason === "stop" && !options.readOnly && options.checkBeforeFinish !== false && finishNudges < 4 && !overBudget()) {
 				const checked = checkState(steps);
-				const keepsNotes = options.tools !== undefined && "update_context" in options.tools;
+				const has = (name: string) =>
+					(options.tools !== undefined && name in options.tools) || (options.webTools !== undefined && name in options.webTools);
 				const state =
 					checked !== "none"
 						? checked
 						: options.baseSha && needsReview(steps)
 							? "review"
-							: keepsNotes && notesStale(steps)
-								? "notes"
-								: "none";
+							: has("write_plan") && planStale(steps)
+								? "plan"
+								: has("update_context") && notesStale(steps)
+									? "notes"
+									: "none";
 				const key = `finish:${state}`;
 				if (state !== "none" && !nudged.has(key)) {
 					nudged.add(key);

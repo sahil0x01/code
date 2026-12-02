@@ -9,7 +9,6 @@ import {
 	type OwnModelOption,
 	Picker,
 	ReasoningPicker,
-	RunToggles,
 } from "@/components/dashboard/composer-controls";
 import { AttachButton, AttachmentList, DropHint, useAttachments } from "@/components/dashboard/attachments";
 import { MessageBox } from "@/components/dashboard/message-box";
@@ -138,7 +137,6 @@ export function Composer({ projects, initialProjectId, ownModels, source, initia
 					<AttachButton attachments={attachments} />
 					<ModelPicker value={model} onChange={setModel} own={ownModels} source={source} />
 					<ReasoningPicker value={reasoning} onChange={setReasoning} levels={levelsFor(model, ownModels)} />
-					<RunToggles />
 
 					<span className="ml-auto">
 						<IconButton

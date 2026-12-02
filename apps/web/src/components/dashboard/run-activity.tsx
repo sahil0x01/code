@@ -273,12 +273,17 @@ function Reply({ text, live }: { text: string; live: boolean }) {
 	return <Markdown text={shown} />;
 }
 
+/** A message the user sent while the agent worked. It goes in before step number `step`. */
+export type SteeredItem = { id: string; step: number; node: ReactNode };
+
 type Props = {
 	chatId: string;
 	runId: string;
 	active: boolean;
 	running: boolean;
 	steps: ActivityStep[];
+	/** Messages the agent read mid-run, placed among the steps where it read them. */
+	steered?: SteeredItem[];
 	/** The line that opens and closes the steps. */
 	summary: ReactNode;
 	/** When the run started, for the clock beside what it is doing. */
@@ -288,10 +293,11 @@ type Props = {
 type Item =
 	| { kind: "thought"; key: string; text: string; tokens: number; live: boolean }
 	| { kind: "text"; key: string; text: string }
-	| { kind: "calls"; key: string; entries: Entry[] };
+	| { kind: "calls"; key: string; entries: Entry[] }
+	| { kind: "steered"; key: string; node: ReactNode };
 
 /** A run as a conversation: what the agent said, with its tool calls folded between. */
-export function RunActivity({ chatId, runId, active, running, steps, summary, startedAt }: Props) {
+export function RunActivity({ chatId, runId, active, running, steps, steered = [], summary, startedAt }: Props) {
 	const live = useLive(chatId, runId, running);
 	const saved = live ? steps.find((step) => step.stepIndex === live.stepIndex) : undefined;
 	const pending = live && !saved ? live : null;
@@ -307,7 +313,16 @@ export function RunActivity({ chatId, runId, active, running, steps, summary, st
 		.findLast((call): call is ActivityCall & { todos: ActivityTodo[] } => call.name === "todo" && Array.isArray(call.todos))?.todos;
 
 	const items: Item[] = [];
+	// What the user said goes where the agent read it, so what follows is the agent's answer to it.
+	const waiting = [...steered].sort((a, b) => a.step - b.step);
+	const placeSteered = (before: number) => {
+		while (waiting[0] && waiting[0].step <= before) {
+			const sent = waiting.shift();
+			if (sent) items.push({ kind: "steered", key: `s${sent.id}`, node: sent.node });
+		}
+	};
 	for (const step of steps) {
+		placeSteered(step.stepIndex);
 		if (step.reasoning) items.push({ kind: "thought", key: `t${step.stepIndex}`, text: step.reasoning, tokens: step.reasoningTokens, live: false });
 		if (step.text && step.calls.length > 0) items.push({ kind: "text", key: `x${step.stepIndex}`, text: step.text });
 		for (const call of step.calls) {
@@ -319,6 +334,8 @@ export function RunActivity({ chatId, runId, active, running, steps, summary, st
 			else items.push({ kind: "calls", key: `c${step.stepIndex}:${call.id}`, entries: [entry] });
 		}
 	}
+	// The agent read these after the last saved step, so its live thinking comes after them.
+	placeSteered(Number.POSITIVE_INFINITY);
 	if (pending?.reasoning) items.push({ kind: "thought", key: `t${pending.stepIndex}`, text: pending.reasoning, tokens: 0, live: !pending.text });
 
 	return (
@@ -329,6 +346,7 @@ export function RunActivity({ chatId, runId, active, running, steps, summary, st
 					{item.kind === "thought" && <Thought text={item.text} tokens={item.tokens} live={item.live} />}
 					{item.kind === "text" && <Markdown text={item.text} />}
 					{item.kind === "calls" && <CallGroup entries={item.entries} />}
+					{item.kind === "steered" && item.node}
 				</div>
 			))}
 			{running && (

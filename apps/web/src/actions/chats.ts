@@ -6,16 +6,13 @@ import {
 	createChat,
 	deleteChat,
 	getChatForUser,
-	getModelSource,
 	getProjectForUser,
-	listRuns,
-	listConnections,
 	markChatSeen,
 	renameChat,
 	requestStop,
 	type SendResult,
 } from "@prefill/db";
-import { commandOptions, parseMessage } from "@prefill/agent/commands";
+import { parseMessage } from "@prefill/agent/commands";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -23,8 +20,6 @@ import {
 	DEFAULT_REASONING,
 	isModelId,
 	isReasoningId,
-	ownModelOptions,
-	startingModel,
 	MAX_MESSAGE_LENGTH,
 	MAX_TITLE_LENGTH,
 	type ReasoningId,
@@ -45,8 +40,6 @@ export type ChatState =
 const content = z.string().trim().min(1).max(MAX_MESSAGE_LENGTH);
 const model = z.string().refine(isModelId);
 
-const verify = z.boolean();
-const planOnly = z.boolean();
 const reasoning = z.custom<ReasoningId>(isReasoningId).catch(DEFAULT_REASONING);
 
 const startSchema = z.object({
@@ -54,8 +47,6 @@ const startSchema = z.object({
 	baseBranch: z.string().trim().min(1).max(250),
 	model,
 	content,
-	verify,
-	planOnly,
 	reasoning,
 	issueNumber: z.coerce.number().int().positive().max(2_000_000_000).optional(),
 });
@@ -64,8 +55,6 @@ const sendSchema = z.object({
 	chatId: z.uuid(),
 	model,
 	content,
-	verify,
-	planOnly,
 	reasoning,
 });
 
@@ -73,19 +62,6 @@ const inputError: ChatState = {
 	status: "error",
 	message: `Write a message (up to ${MAX_MESSAGE_LENGTH.toLocaleString("en")} characters) and pick a model.`,
 };
-
-const missingTask: ChatState = { status: "error", message: "Say what to do after the command." };
-
-// A typed command turns on the same option as its button.
-function withCommands<T extends { content: string; planOnly: boolean; verify: boolean }>(input: T) {
-	const typed = commandOptions(input.content);
-	if (typed.missingTask) return null;
-	return {
-		...input,
-		planOnly: input.planOnly || typed.planOnly,
-		verify: input.verify || typed.verify,
-	};
-}
 
 const failures = {
 	not_found: "That project or chat was not found.",
@@ -116,14 +92,10 @@ export async function startChat(
 		baseBranch: formData.get("baseBranch"),
 		model: formData.get("model"),
 		content: formData.get("content"),
-		verify: formData.get("verify") === "on",
-		planOnly: formData.get("planOnly") === "on",
 		reasoning: formData.get("reasoning"),
 		issueNumber: formData.get("issueNumber") ?? undefined,
 	});
 	if (!input.success) return inputError;
-	const options = withCommands(input.data);
-	if (!options) return missingTask;
 	const files = await readAttachments(formData);
 	if (!files.ok) return { status: "error", message: files.problem };
 
@@ -151,7 +123,7 @@ export async function startChat(
 			};
 		}
 
-		const result = await createChat(db, { userId: user.id, ...options, attachments: files.attachments });
+		const result = await createChat(db, { userId: user.id, ...input.data, attachments: files.attachments });
 		if (!result.ok) return failure(result.reason);
 		chatId = result.chatId;
 		await enqueueRun({ runId: result.runId, chatId });
@@ -186,8 +158,6 @@ export async function sendMessage(
 		chatId: formData.get("chatId"),
 		model: formData.get("model"),
 		content: formData.get("content"),
-		verify: formData.get("verify") === "on",
-		planOnly: formData.get("planOnly") === "on",
 		reasoning: formData.get("reasoning"),
 	});
 	if (!input.success) return inputError;
@@ -196,8 +166,6 @@ export async function sendMessage(
 		return { status: "error", message: "Commands can't steer a running agent. Send the message to queue it instead." };
 	}
 	if (input.data.content === MERGE_COMMAND) return merge(user.id, input.data.chatId);
-	const options = withCommands(input.data);
-	if (!options) return missingTask;
 	const files = await readAttachments(formData);
 	if (!files.ok) return { status: "error", message: files.problem };
 
@@ -214,7 +182,7 @@ export async function sendMessage(
 			};
 		}
 
-		const result = await addMessage(db, { userId: user.id, ...options, attachments: files.attachments, steer });
+		const result = await addMessage(db, { userId: user.id, ...input.data, attachments: files.attachments, steer });
 		if (!result.ok) return failure(result.reason);
 		await enqueueRun({ runId: result.runId, chatId: result.chatId });
 	} catch (error) {
@@ -304,25 +272,4 @@ export async function retitleChat(_previous: ChatState, formData: FormData): Pro
 
 	revalidatePath("/dashboard", "layout");
 	return { status: "success" };
-}
-
-/** Answers a plan with the go-ahead, using the same model and thinking level. */
-export async function approvePlan(formData: FormData) {
-	const { user } = await requireSession();
-	const chatId = z.uuid().safeParse(formData.get("chatId"));
-	if (!chatId.success) return;
-
-	const latest = (await listRuns(db, user.id, chatId.data)).at(-1);
-	if (!latest?.planOnly || latest.status !== "succeeded") return;
-	const [source, connections] = await Promise.all([getModelSource(db, user.id), listConnections(db, user.id)]);
-	const sent = await addMessage(db, {
-		userId: user.id,
-		chatId: chatId.data,
-		model: startingModel(source, ownModelOptions(connections).map((model) => model.key), latest.model),
-		reasoning: latest.reasoning,
-		verify: latest.verify,
-		content: "The plan is approved. Carry it out.",
-	});
-	if (sent.ok) await enqueueRun({ runId: sent.runId, chatId: sent.chatId });
-	revalidatePath("/dashboard", "layout");
 }

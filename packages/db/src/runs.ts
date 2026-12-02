@@ -373,6 +373,8 @@ export type RunContext = {
 		issueNumber: number | null;
 		pullRequestNumber: number | null;
 		pullRequestUrl: string | null;
+		/** The agent's working plan for this chat, as it last wrote it. */
+		plan: string;
 	};
 	project: {
 		id: string;
@@ -380,6 +382,7 @@ export type RunContext = {
 		installationId: number | null;
 		installCommand: string | null;
 		webAccess: boolean;
+		autoAddSkills: boolean;
 		testCommand: string | null;
 		startCommand: string | null;
 		appPort: number | null;
@@ -436,6 +439,7 @@ export async function loadRunContext(db: Db, runId: string): Promise<RunContext 
 				issueNumber: chat.issueNumber,
 				pullRequestNumber: chat.pullRequestNumber,
 				pullRequestUrl: chat.pullRequestUrl,
+				plan: chat.plan,
 			},
 			project: {
 				id: project.id,
@@ -443,6 +447,7 @@ export async function loadRunContext(db: Db, runId: string): Promise<RunContext 
 				installationId: project.installationId,
 				installCommand: project.installCommand,
 				webAccess: project.webAccess,
+				autoAddSkills: project.autoAddSkills,
 				testCommand: project.testCommand,
 				startCommand: project.startCommand,
 				appPort: project.appPort,

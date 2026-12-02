@@ -1,4 +1,4 @@
-import { commandOptions, parseMentions, parseMessage } from "@prefill/agent/commands";
+import { parseMentions, parseMessage } from "@prefill/agent/commands";
 import { describe, expect, it } from "vitest";
 import { activeToken, applySuggestion, suggestCommands, suggestFiles } from "./suggest";
 
@@ -56,13 +56,6 @@ describe("suggestions", () => {
 });
 
 describe("commands in a message", () => {
-	it("turns on the matching options", () => {
-		expect(commandOptions("/plan /test add dark mode")).toEqual({ planOnly: true, verify: true, missingTask: false });
-		expect(commandOptions("/plan").missingTask).toBe(true);
-		expect(commandOptions("/init").missingTask).toBe(false);
-		expect(commandOptions("what does /plan do?").planOnly).toBe(false);
-	});
-
 	it("stops at the first word that is neither a command nor a skill", () => {
 		expect(parseMessage("/release now", ["release"])).toMatchObject({ skills: ["release"], rest: "now" });
 		expect(parseMessage("/unknown thing")).toMatchObject({ commands: [], rest: "/unknown thing" });

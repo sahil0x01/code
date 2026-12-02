@@ -8,37 +8,6 @@ import { MODELS, type OwnModelOption, REASONING_OPTIONS } from "@/lib/chat";
 
 type Align = ComponentProps<typeof Tooltip>["align"];
 
-const control = "flex h-8 min-w-0 items-center gap-1.5 text-muted hover:bg-surface-2 hover:text-foreground";
-
-/** An on or off option: an icon that lights up, and names itself while on. */
-export function Toggle({
-	name,
-	icon,
-	label,
-	hint,
-	align,
-}: {
-	name: string;
-	icon: IconName;
-	label: string;
-	hint: string;
-	align?: Align;
-}) {
-	return (
-		<Tooltip hint={hint} align={align}>
-			<label
-				className={`group/toggle ${control} cursor-pointer justify-center px-2 has-checked:pixel-flat has-checked:bg-accent has-checked:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-solid has-focus-visible:outline-focus active:scale-90`}
-			>
-				<input type="checkbox" name={name} aria-label={label} className="sr-only" />
-				<PixelIcon name={icon} />
-				<span aria-hidden="true" className="hidden font-mono text-xs group-has-checked/toggle:inline">
-					{label}
-				</span>
-			</label>
-		</Tooltip>
-	);
-}
-
 /** A dropdown with an icon in front of it, for the composer's toolbar. */
 export function Picker({
 	icon,
@@ -110,15 +79,6 @@ export function ReasoningPicker({ value, onChange, levels = null }: Choice & { l
 			onChange={onChange}
 			options={options.map((option) => ({ value: option, label: choiceLabel(option) }))}
 		/>
-	);
-}
-
-export function RunToggles() {
-	return (
-		<span className="flex items-center gap-1">
-			<Toggle name="planOnly" icon="plan" label="Plan" hint="Plan first: nothing changes until you approve" />
-			<Toggle name="verify" icon="tests" label="Tests" hint="Run the tests afterwards" />
-		</span>
 	);
 }
 

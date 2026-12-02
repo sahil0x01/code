@@ -284,6 +284,8 @@ export async function getChatForUser(db: Db, userId: string, chatId: string) {
 		.select({
 			id: chat.id,
 			title: chat.title,
+			plan: chat.plan,
+			planUpdatedAt: chat.planUpdatedAt,
 			baseBranch: chat.baseBranch,
 			workingBranch: chat.workingBranch,
 			issueNumber: chat.issueNumber,
