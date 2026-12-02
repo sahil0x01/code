@@ -27,14 +27,19 @@ function SuggestionCard({
 	const done = added || state.status === "success";
 
 	return (
-		<li className="pixel-inset flex flex-col gap-2 bg-surface p-3">
-			<div className="flex items-start justify-between gap-3">
-				<div className="flex min-w-0 flex-col gap-1">
-					<span className="font-mono text-xs uppercase text-subtle">Suggested skill</span>
-					<span className="font-mono text-sm">/{suggestion.name}</span>
-				</div>
+		<li className="pixel-inset flex min-w-0 max-w-full flex-col gap-0.5 overflow-hidden bg-surface px-3 py-2">
+			<div className="flex min-w-0 items-center gap-3">
+				<span className="shrink-0 font-mono text-sm">/{suggestion.name}</span>
+				<span className="min-w-0 flex-1 truncate text-sm text-muted" title={suggestion.why || suggestion.description}>
+					{suggestion.why || suggestion.description}
+				</span>
 				{done ? (
-					<span className="shrink-0 text-sm text-green">Added</span>
+					<span className="flex shrink-0 items-center gap-1.5 font-mono text-xs text-green">
+						<span className="flex size-3.5 items-center justify-center bg-green">
+							<span className="pixel-check size-2.5 bg-background" />
+						</span>
+						Added
+					</span>
 				) : (
 					<form action={add} className="shrink-0">
 						<input type="hidden" name="projectId" value={projectId} />
@@ -42,33 +47,26 @@ function SuggestionCard({
 						<input type="hidden" name="repo" value={suggestion.repo} />
 						<input type="hidden" name="path" value={suggestion.path} />
 						{suggestion.ref && <input type="hidden" name="ref" value={suggestion.ref} />}
-						<button type="submit" disabled={adding} className={buttonClass("primary", "sm")}>
-							{adding ? <Busy>Adding...</Busy> : "Add to project"}
+						<button
+							type="submit"
+							disabled={adding}
+							title="A stranger wrote this skill and the agent will follow it. Open the source first if you are unsure."
+							className={buttonClass("primary", "sm")}
+						>
+							{adding ? <Busy>Adding...</Busy> : "Add"}
 						</button>
 					</form>
 				)}
 			</div>
-			{suggestion.why && <p className="text-sm">{suggestion.why}</p>}
-			{suggestion.description && <p className="line-clamp-3 text-sm text-muted">{suggestion.description}</p>}
 			<a
 				href={folderUrl(suggestion)}
 				target="_blank"
 				rel="noreferrer nofollow"
-				className="w-fit truncate font-mono text-xs text-subtle underline"
+				className="block max-w-full truncate font-mono text-[11px] text-subtle underline"
 			>
 				{suggestion.repo}
-				{suggestion.path ? `/${suggestion.path}` : ""} · {suggestion.files}{" "}
-				{suggestion.files === 1 ? "file" : "files"}
+				{suggestion.path ? `/${suggestion.path}` : ""} · {suggestion.files} {suggestion.files === 1 ? "file" : "files"}
 			</a>
-			{done ? (
-				<p className="text-sm text-muted">
-					Every run on this project can use it. Send a message to carry on, or start one with /{suggestion.name}.
-				</p>
-			) : (
-				<p className="text-xs text-subtle">
-					A stranger wrote this skill and the agent will follow it. Read it first if you are unsure.
-				</p>
-			)}
 			{state.status === "error" && (
 				<p role="alert" className="text-sm text-red">
 					{state.message}
@@ -93,7 +91,7 @@ export function SkillSuggestions({
 }) {
 	if (suggestions.length === 0) return null;
 	return (
-		<ul aria-label="Suggested skills" className="flex flex-col gap-2">
+		<ul aria-label="Suggested skills" className="flex min-w-0 flex-col gap-1.5">
 			{suggestions.map((suggestion) => (
 				<SuggestionCard
 					key={`${suggestion.repo}/${suggestion.path}`}

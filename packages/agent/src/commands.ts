@@ -3,8 +3,6 @@
 export type Command = {
 	name: string;
 	hint: string;
-	/** An option of the run that the command turns on. */
-	sets?: "planOnly" | "verify";
 	/** The turn can only read. */
 	readOnly?: boolean;
 	/** What the model is told in place of the command. */
@@ -12,8 +10,6 @@ export type Command = {
 };
 
 export const COMMANDS: readonly Command[] = [
-	{ name: "plan", hint: "Plan first: nothing changes until you approve", sets: "planOnly" },
-	{ name: "test", hint: "Run the tests afterwards", sets: "verify" },
 	{
 		name: "ask",
 		hint: "Ask about the code without changing it",
@@ -55,18 +51,6 @@ export function parseMessage(content: string, skills: readonly string[] = []) {
 		rest = rest.replace(LEADING, "");
 	}
 	return { commands, skills: used, rest: rest.trim() };
-}
-
-/** The run options a message's commands turn on. */
-export function commandOptions(content: string) {
-	const { commands, rest } = parseMessage(content);
-	const set = (option: Command["sets"]) => commands.some((command) => command.sets === option);
-	return {
-		planOnly: set("planOnly"),
-		verify: set("verify"),
-		/** The command only changes how a task runs, and no task was given. */
-		missingTask: rest === "" && commands.length > 0 && commands.every((command) => command.sets !== undefined),
-	};
 }
 
 export const MAX_MENTIONS = 10;

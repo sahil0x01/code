@@ -5,7 +5,13 @@ import { MAX_SUGGESTIONS, type SkillDirectory, skillTools } from "./skills";
 
 const call = { toolCallId: "t", messages: [] };
 
-function tools(options: { available?: string[]; look?: (source: SkillSource) => FetchSkillResult } = {}) {
+function tools(
+	options: {
+		available?: string[];
+		look?: (source: SkillSource) => FetchSkillResult;
+		add?: (skill: { name: string }) => Promise<string | null>;
+	} = {},
+) {
 	const searched: string[] = [];
 	const directory: SkillDirectory = {
 		async search(query) {
@@ -39,6 +45,7 @@ function tools(options: { available?: string[]; look?: (source: SkillSource) => 
 		directory,
 		available: options.available ?? [],
 		clean: (text) => text.replaceAll("s3cret", "[hidden]"),
+		...(options.add && { add: options.add as never }),
 	});
 	const run = (name: "find_skills" | "suggest_skill", input: Record<string, string>) =>
 		(set[name].execute as (input: unknown, options: unknown) => Promise<string>)(input, call);
@@ -98,5 +105,43 @@ describe("readSuggestion", () => {
 		expect(readSuggestion(`text\n${line}`)).toBeNull();
 		expect(readSuggestion("Suggested skill: {broken")).toBeNull();
 		expect(readSuggestion('Suggested skill: {"name":"a"}')).toBeNull();
+	});
+});
+
+describe("suggest_skill when the project lets the agent add skills", () => {
+	it("saves the skill, shows its card, and returns its instructions to use now", async () => {
+		const saved: string[] = [];
+		const { run } = tools({
+			add: async (skill) => {
+				saved.push(skill.name);
+				return null;
+			},
+			look: (source) => ({
+				ok: true,
+				skill: {
+					name: source.skill ?? "x",
+					description: "Rust help.",
+					repo: source.repo,
+					path: "skills/rust",
+					ref: null,
+					commitSha: "c1",
+					files: [{ path: "SKILL.md", content: Buffer.from("# Use cargo clippy").toString("base64") }],
+					bytes: 1,
+				},
+			}),
+		});
+		const output = await run("suggest_skill", { skill: "acme/tools/rust", why: "Rust app." });
+		expect(saved).toEqual(["rust"]);
+		expect(readSuggestion(output)?.name).toBe("rust");
+		expect(output).toContain("Added rust to the project");
+		expect(output).toContain("# Use cargo clippy");
+		// Added once, it is not added again.
+		expect(await run("suggest_skill", { skill: "acme/tools/rust", why: "again" })).toContain("already available");
+		expect(saved).toEqual(["rust"]);
+	});
+
+	it("reports why a skill could not be added", async () => {
+		const { run } = tools({ add: async () => "A project can have up to 20 skills." });
+		await expect(run("suggest_skill", { skill: "acme/tools/rust", why: "x" })).rejects.toThrow("up to 20 skills");
 	});
 });

@@ -8,7 +8,6 @@ import {
 	ModelPicker,
 	type OwnModelOption,
 	ReasoningPicker,
-	RunToggles,
 } from "@/components/dashboard/composer-controls";
 import { AttachButton, AttachmentList, DropHint, useAttachments } from "@/components/dashboard/attachments";
 import { MessageBox } from "@/components/dashboard/message-box";
@@ -106,7 +105,6 @@ export function MessageForm({
 						<AttachButton attachments={attachments} />
 						<ModelPicker value={model} onChange={setModel} own={ownModels} source={source} />
 						<ReasoningPicker value={reasoning} onChange={setReasoning} levels={levelsFor(model, ownModels)} />
-						<RunToggles />
 
 						<span className="ml-auto flex gap-2">
 							{running && (

@@ -12,7 +12,7 @@ const tabs = [
 	{ id: "chat", label: "Chat", icon: Message },
 	{ id: "changes", label: "Changes", icon: GitPullRequest },
 	{ id: "files", label: "Files", icon: Files },
-	{ id: "notes", label: "Project notes", icon: ClipboardNote },
+	{ id: "notes", label: "Plan and project notes", icon: ClipboardNote },
 ] as const;
 
 type Tab = (typeof tabs)[number]["id"];

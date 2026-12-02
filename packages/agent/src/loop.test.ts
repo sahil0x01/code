@@ -147,8 +147,12 @@ describe("a large change", () => {
 });
 
 describe("the project notes", () => {
-	const notes = (saved: string[] = [], problem: string | null = null) =>
+	const notes = (saved: string[] = [], problem: string | null = null, plans: string[] = []) =>
 		contextTools({
+			savePlan: async (text) => {
+				plans.push(text);
+				return problem;
+			},
 			update: async (section, text, mode) => {
 				saved.push(`${section}/${mode}: ${text}`);
 				return problem;
@@ -165,6 +169,18 @@ describe("the project notes", () => {
 		});
 		await runAgent({ model, sandbox: fake(), messages: ask, tools: notes(saved), checkBeforeFinish: false });
 		expect(saved).toEqual(["status/replace: key is [hidden]"]);
+	});
+
+	it("saves the chat's whole plan, with secrets hidden", async () => {
+		const plans: string[] = [];
+		const model = new MockLanguageModelV4({
+			doGenerate: [
+				toolCalls({ name: "write_plan", input: { content: "## Goal\n- [ ] ship it with sk-secret" } }),
+				answer("Planned."),
+			],
+		});
+		await runAgent({ model, sandbox: fake(), messages: ask, tools: notes([], null, plans), checkBeforeFinish: false });
+		expect(plans).toEqual(["## Goal\n- [ ] ship it with [hidden]"]);
 	});
 
 	it("shows the model a problem with saving, and does not stop", async () => {
@@ -191,6 +207,23 @@ describe("the project notes", () => {
 		expect(sent(model, 3)).toContain("did not update its shared notes");
 		expect(saved).toHaveLength(1);
 		expect(result.text).toBe("Done, notes updated.");
+	});
+
+	it("asks for the chat's plan to be brought up to date after several changes, even when passed as extra tools", async () => {
+		const plans: string[] = [];
+		const planned = toolCalls({ name: "write_plan", input: { content: "- [x] all three files" } });
+		const model = new MockLanguageModelV4({
+			doGenerate: [write(), write(), write(), bash("npm test"), answer("Done."), planned, update(), answer("Done."), answer("Done.")],
+		});
+		await runAgent({
+			model,
+			sandbox: fake(),
+			messages: ask,
+			// Read-only turns take these as web tools, so the nudges must look there too.
+			webTools: notes([], null, plans),
+		});
+		expect(sent(model, 5)).toContain("This chat's plan is out of date");
+		expect(plans).toEqual(["- [x] all three files"]);
 	});
 
 	it("does not ask when the notes were updated, or when nothing changed", async () => {

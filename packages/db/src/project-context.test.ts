@@ -36,6 +36,15 @@ describe("the notes document", () => {
 		expect(readSection(doc, "overview")).toBe("A todo app.");
 	});
 
+	it("keeps the user's standing preferences right after the overview", () => {
+		let doc = writeSection("", "plan", "- ship it");
+		doc = writeSection(doc, "preferences", "- Deploy to the prefill-vps box with docker compose.");
+		doc = writeSection(doc, "overview", "A todo app.");
+		expect(doc).toBe(
+			"## Overview\n\nA todo app.\n\n## Preferences\n\n- Deploy to the prefill-vps box with docker compose.\n\n## Plan\n\n- ship it\n",
+		);
+	});
+
 	it("keeps text the user wrote outside the known sections", () => {
 		const user = "Intro line.\n\n## Overview\n\nOld.\n\n## My own section\n\nKeep me.\n";
 		const doc = writeSection(user, "overview", "New.");

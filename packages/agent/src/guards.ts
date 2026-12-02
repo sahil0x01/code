@@ -88,9 +88,36 @@ export function notesStale(steps: AgentStep[]): boolean {
 	return changed;
 }
 
+/** Enough changes that the work has steps worth keeping a plan for. */
+const PLAN_AFTER_CHANGES = 3;
+
+/**
+ * The work made several changes but the chat's plan was not written, or was last written before
+ * the final change, so its checklist no longer says where things stand.
+ */
+export function planStale(steps: AgentStep[]): boolean {
+	let changes = 0;
+	let lastChange = -1;
+	let lastPlan = -1;
+	let index = 0;
+	for (const step of steps) {
+		for (const call of callsOf(step)) {
+			index++;
+			if (call.name === "write_plan" && !call.failed) lastPlan = index;
+			if (CHANGES.has(call.name) && !call.failed) {
+				changes++;
+				lastChange = index;
+			}
+		}
+	}
+	return changes >= PLAN_AFTER_CHANGES && lastPlan < lastChange;
+}
+
 export const NUDGES = {
+	plan:
+		"[Automatic note] This chat's plan is out of date. Call write_plan now with the whole plan: tick the steps you finished, add what you learned or decided, and list what is left. If you never wrote one, write it from what you did. Then finish.",
 	notes:
-		"[Automatic note] You changed the project but did not update its shared notes. Call update_context now for what changed (status), what comes next (plan), and any convention or decision a newcomer needs. Keep it short. If the change is too small to matter, finish without it.",
+		"[Automatic note] You changed the project but did not update its shared notes. Call update_context now for what changed (status), a line for done with today's date, and any preference, convention or decision a newcomer needs. Keep it short. If the change is too small to matter, finish without it.",
 	review:
 		"[Automatic note] This is a large change and no one has reviewed it. Call the task tool with kind review now, fix the real problems it finds, and run the checks again. If it finds nothing, finish.",
 	stuck: (call: string) =>

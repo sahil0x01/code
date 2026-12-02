@@ -1,0 +1,1 @@
+ALTER TABLE "project" ADD COLUMN "auto_add_skills" boolean DEFAULT false NOT NULL;
