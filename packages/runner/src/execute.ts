@@ -193,7 +193,7 @@ const VERIFY_TIMEOUT_MS = 10 * 60_000;
 const VERIFY_OUTPUT_CHARS = 4000;
 const DEFAULT_HEARTBEAT_MS = 15_000;
 const DEFAULT_CHECKPOINT_STEPS = 5;
-const DEFAULT_MAX_DISK_MB = 3072;
+const DEFAULT_MAX_DISK_MB = 9000;
 /** How long a run waits, once the agent is done, to hear whether its last messages were read. */
 const STEERING_SETTLE_MS = 5_000;
 // Both of our own models take a million tokens.

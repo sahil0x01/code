@@ -17,7 +17,7 @@ AGENT37_API_KEY=sk_live_... pnpm --filter @prefill/sandbox agent37:templates
 
 ## How it works
 
-- Every sandbox is the smallest shape, 2 vCPU, 4 GB and 4 GB disk, on shared hardware.
+- Every sandbox is the smallest shape, 2 vCPU, 4 GB and 12 GB disk, on shared hardware.
 - The network is restricted by default (see sandbox-network.md). Agent37 allows listed domains on HTTPS only.
 - Commands and files go through the exec endpoint, which takes no working directory, variables or input of
   its own, so the driver writes them into the command. Project variables therefore travel in the request

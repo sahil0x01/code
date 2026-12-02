@@ -27,7 +27,7 @@ const schema = z.object({
 	MAX_RUNNING_PER_USER: z.coerce.number().int().positive().default(5),
 	// Runs this worker works on at once. Each mostly waits on the model and the sandbox.
 	WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(10),
-	RUN_MAX_DISK_MB: z.coerce.number().int().positive().default(3072),
+	RUN_MAX_DISK_MB: z.coerce.number().int().positive().default(9000),
 	RUN_MAX_STEPS: z.coerce.number().int().positive().optional(),
 	RUN_MAX_TOKENS: z.coerce.number().int().positive().optional(),
 	// The most one run may spend on a user's own model, by estimate. On our models only credits limit it.
