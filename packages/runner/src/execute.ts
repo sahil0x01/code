@@ -85,7 +85,7 @@ import { checkAppTool } from "./check-app";
 import { liveWriter } from "./live";
 import { withEarlierWork, workSummary } from "./memory";
 import { expandMessage } from "./message";
-import { captureProof, changesCode, proofInstructions } from "./proof";
+import { captureProof, changesCode, demoGap, proofInstructions } from "./proof";
 import { uploadFile } from "./recording";
 import { redactor } from "./redact";
 
@@ -321,7 +321,7 @@ function instructionsFor(
 			"- The chat's plan (write_plan): " +
 				(notes.readOnly
 					? "this turn is read-only, so change it only to record what the user decided."
-					: "for any work with several steps, write it before you change anything: goal, what the user asked for in their words, approach, and the steps as a checklist. Tick steps off as you finish them and rewrite it when the user steers or decides something. Send the whole document each time. Use the todo checklist for the live view, and the plan for what must outlive this run. When the task is unclear or risky (it deletes data, spends money, or has several reasonable readings), ask the user your questions in your reply and change nothing until they answer."),
+					: "for any work with several steps, write it before you change anything: goal, what the user asked for in their words, approach, and the steps as a checklist. Make each step concrete and checkable (a file, a behaviour, a command that proves it), and put the checks that prove the whole task last. Tick steps off as you finish them, and rewrite it as soon as you learn something that changes the approach or the user steers or decides something. Before you finish, read the user's request and the plan again and make sure every requirement is done or said to be left out, and why. Send the whole document each time. Use the todo checklist for the live view, and the plan for what must outlive this run. When the task is unclear or risky (it deletes data, spends money, or has several reasonable readings), ask the user your questions in your reply and change nothing until they answer."),
 			"- The project notes (update_context): preferences first. When the user tells you something that should last for the whole project (where and how to deploy, which server or host, tools or frameworks to use or avoid, how they want work done), save it right away in their words, even if it arrives as a message while you work. Never store passwords, keys or tokens. When you finish, add one line to done with today's date for what was finished and why, and update overview, conventions or status if they changed. Keep sections short and remove what is no longer true.",
 			"Trust the code over a note or plan that is out of date, and fix it. Skip both for trivial changes and plain questions.",
 			notes.text ? "" : "The project has no notes yet: start them with what you learn (overview, conventions, preferences, status).",
@@ -938,6 +938,13 @@ async function perform(
 						}),
 				sandbox,
 				checkBeforeFinish: deps.checkBeforeFinish,
+				beforeFinish:
+					recorder
+						? async () => {
+								await syncFiles();
+								return demoGap(sandbox, { app, env, changed: lastFiles.map((file) => file.path), signal: abort });
+							}
+						: undefined,
 				messages: await attachFiles(sandbox, withEarlierWork(await expanded(), memory), inputs),
 				steering,
 				steered: await Promise.all(context.steered.map((sent) => asUserMessage(sandbox, sent, inputs, skills))),

@@ -116,6 +116,11 @@ export type RunAgentOptions = {
 	 * On unless false.
 	 */
 	checkBeforeFinish?: boolean;
+	/**
+	 * Asked when the model is about to finish and nothing else needs saying. A message it
+	 * returns is sent to the model, which then carries on. Asked at most three times.
+	 */
+	beforeFinish?: () => Promise<string | null | undefined>;
 	/** Messages the user sent during an earlier attempt of this run, read again after the request. */
 	steered?: UserModelMessage[];
 };
@@ -193,6 +198,7 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 
 	// Used to ask the model to check its work when it tries to finish without having done so.
 	const steering = options.steering ?? createSteering();
+	let lastChances = 0;
 	let finishNudges = 0;
 	let announcedNudges = 0;
 	let stuckNudges = 0;
@@ -323,6 +329,10 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 					nudged.add(key);
 					finishNudges++;
 					void steering.steer(NUDGES[state]);
+				} else if (state === "none" && options.beforeFinish && lastChances < 3) {
+					lastChances++;
+					const message = await options.beforeFinish().catch(() => null);
+					if (message) void steering.steer(message);
 				}
 			}
 		},

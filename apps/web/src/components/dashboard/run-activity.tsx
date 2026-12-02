@@ -161,27 +161,44 @@ function describe(entries: Entry[]) {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Tool calls that came one after another, folded into one grey line that opens to the rows. */
-function CallGroup({ entries }: { entries: Entry[] }) {
+type Part =
+	| { kind: "thought"; key: string; text: string; tokens: number }
+	| { kind: "call"; key: string; entry: Entry };
+
+/**
+ * One stretch of work, from one thing the agent said to the next: every thought and tool call
+ * in it, folded into a single grey line ("Ran 12 commands, read 4 files") that opens to the rows.
+ */
+function WorkGroup({ parts }: { parts: Part[] }) {
+	const entries = parts.flatMap((part) => (part.kind === "call" ? [part.entry] : []));
+	const thoughts = parts.length - entries.length;
 	const failed = entries.some((entry) => entry.result?.isError);
 	const working = entries.some((entry) => !entry.result);
+	const summary = describe(entries) || (thoughts > 0 ? "Thought it through" : "Worked");
 	return (
 		<Disclosure
 			summaryClass="font-mono text-[13px]"
 			summary={
 				<span className="flex items-center gap-2">
 					{(failed || working) && <Pixel state={failed ? "failed" : "working"} />}
-					<span>{describe(entries)}</span>
+					<span>{summary}</span>
+					{entries.length > 0 && thoughts > 0 && <span className="text-subtle">· {thoughts === 1 ? "1 thought" : `${thoughts} thoughts`}</span>}
 				</span>
 			}
 		>
-			<div className="mt-1.5 ml-1 flex flex-col gap-1.5 border-l-2 border-border pl-3">
-				{entries.map(({ call, result }) => (
-					<Fragment key={call.id}>
-						<ToolCall call={call} result={result} />
-						{result && (WEB_TOOLS as readonly string[]).includes(call.name) && <Sources result={result} />}
-					</Fragment>
-				))}
+			<div className="mt-1.5 ml-1 flex max-h-96 flex-col gap-1.5 overflow-y-auto border-l-2 border-border pl-3">
+				{parts.map((part) =>
+					part.kind === "thought" ? (
+						<Thought key={part.key} text={part.text} tokens={part.tokens} live={false} />
+					) : (
+						<Fragment key={part.key}>
+							<ToolCall call={part.entry.call} result={part.entry.result} />
+							{part.entry.result && (WEB_TOOLS as readonly string[]).includes(part.entry.call.name) && (
+								<Sources result={part.entry.result} />
+							)}
+						</Fragment>
+					),
+				)}
 			</div>
 		</Disclosure>
 	);
@@ -293,7 +310,7 @@ type Props = {
 type Item =
 	| { kind: "thought"; key: string; text: string; tokens: number; live: boolean }
 	| { kind: "text"; key: string; text: string }
-	| { kind: "calls"; key: string; entries: Entry[] }
+	| { kind: "work"; key: string; parts: Part[] }
 	| { kind: "steered"; key: string; node: ReactNode };
 
 /** A run as a conversation: what the agent said, with its tool calls folded between. */
@@ -323,15 +340,22 @@ export function RunActivity({ chatId, runId, active, running, steps, steered = [
 	};
 	for (const step of steps) {
 		placeSteered(step.stepIndex);
-		if (step.reasoning) items.push({ kind: "thought", key: `t${step.stepIndex}`, text: step.reasoning, tokens: step.reasoningTokens, live: false });
+		// Thoughts and calls join the stretch of work in progress; only words to the user end it.
+		const add = (part: Part) => {
+			const tail = items.at(-1);
+			if (tail?.kind === "work") tail.parts.push(part);
+			else items.push({ kind: "work", key: `w${step.stepIndex}:${part.key}`, parts: [part] });
+		};
+		if (step.reasoning && step.calls.some((call) => call.name !== "todo")) {
+			add({ kind: "thought", key: `t${step.stepIndex}`, text: step.reasoning, tokens: step.reasoningTokens });
+		} else if (step.reasoning) {
+			items.push({ kind: "thought", key: `t${step.stepIndex}`, text: step.reasoning, tokens: step.reasoningTokens, live: false });
+		}
 		if (step.text && step.calls.length > 0) items.push({ kind: "text", key: `x${step.stepIndex}`, text: step.text });
 		for (const call of step.calls) {
 			// The checklist has its own card above.
 			if (call.name === "todo") continue;
-			const entry = { call, result: step.results.find((r) => r.id === call.id) };
-			const tail = items.at(-1);
-			if (tail?.kind === "calls") tail.entries.push(entry);
-			else items.push({ kind: "calls", key: `c${step.stepIndex}:${call.id}`, entries: [entry] });
+			add({ kind: "call", key: `c${step.stepIndex}:${call.id}`, entry: { call, result: step.results.find((r) => r.id === call.id) } });
 		}
 	}
 	// The agent read these after the last saved step, so its live thinking comes after them.
@@ -345,7 +369,7 @@ export function RunActivity({ chatId, runId, active, running, steps, steered = [
 				<div key={item.key} className="appear min-w-0">
 					{item.kind === "thought" && <Thought text={item.text} tokens={item.tokens} live={item.live} />}
 					{item.kind === "text" && <Markdown text={item.text} />}
-					{item.kind === "calls" && <CallGroup entries={item.entries} />}
+					{item.kind === "work" && <WorkGroup parts={item.parts} />}
 					{item.kind === "steered" && item.node}
 				</div>
 			))}

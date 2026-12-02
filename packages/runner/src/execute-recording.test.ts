@@ -14,7 +14,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { eq, like } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { executeRun, type Recorder, type RunnerDeps } from "./execute";
-import { COMMANDS_PATH, proofPage } from "./proof";
+import { COMMANDS_PATH, commandSection, demoGap, proofPage } from "./proof";
 import { SCRIPT_PATH } from "./recording";
 
 const hasDocker = await dockerAvailable();
@@ -337,5 +337,58 @@ describe("proofPage", () => {
 		expect(html).not.toContain("<img");
 		expect(html).toContain("[hidden]");
 		expect(html).not.toContain("ss&amp;word");
+	});
+});
+
+describe.skipIf(!hasDocker)("proof of a backend change", () => {
+	const api = `
+const http = require("node:http");
+http.createServer((request, response) => {
+	console.log("handled", request.method, request.url);
+	response.setHeader("content-type", "application/json");
+	response.end(JSON.stringify({ notes: ["first"] }));
+}).listen(4100);
+`;
+	const input = (app?: { startCommand: string; port: number }) => ({
+		changed: ["api.js"],
+		steps: [],
+		baseSha: "HEAD",
+		app,
+		env: {},
+		redact: (text: string) => text,
+		signal: new AbortController().signal,
+	});
+	let sandbox: Sandbox;
+
+	beforeAll(async () => {
+		await ensureRecordingImage();
+		sandbox = await new DockerDriver().create({ image: await ensureRecordingImage() });
+		await sandbox.writeFile("api.js", api);
+	});
+	afterAll(async () => {
+		await sandbox?.destroy();
+	});
+
+	it("runs curl against the running app and shows the server log, not the agent's tool calls", async () => {
+		await sandbox.writeFile(COMMANDS_PATH, JSON.stringify(["curl -s localhost:4100/notes"]));
+		const { passed, sections } = await commandSection(sandbox, input({ startCommand: "node api.js", port: 4100 }));
+		const text = JSON.stringify(sections);
+		expect(passed).toBe(true);
+		expect(text).toContain('{\\"notes\\":[\\"first\\"]}');
+		expect(text).toContain("handled GET /notes");
+		// The app is stopped again afterwards.
+		expect((await sandbox.exec("curl -s --max-time 2 localhost:4100")).exitCode).not.toBe(0);
+	});
+
+	it("asks for proof of changed code, and accepts commands as well as a script", async () => {
+		await sandbox.exec(`rm -f ${COMMANDS_PATH} ${SCRIPT_PATH}`);
+		const app = { startCommand: "node api.js", port: 4100 };
+		const base = { env: {}, changed: ["api.js"], signal: new AbortController().signal };
+		expect(await demoGap(sandbox, { ...base, app })).toContain(COMMANDS_PATH);
+		expect(await demoGap(sandbox, { ...base, app })).toContain(SCRIPT_PATH);
+		expect(await demoGap(sandbox, { ...base })).not.toContain(SCRIPT_PATH);
+		expect(await demoGap(sandbox, { ...base, changed: ["README.md"], app })).toBeNull();
+		await sandbox.writeFile(COMMANDS_PATH, '["echo hi"]');
+		expect(await demoGap(sandbox, { ...base, app })).toBeNull();
 	});
 });

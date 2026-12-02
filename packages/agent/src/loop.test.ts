@@ -264,3 +264,28 @@ describe("the project notes", () => {
 		expect(unchanged.doGenerateCalls).toHaveLength(2);
 	});
 });
+
+describe("beforeFinish", () => {
+	it("sends what the hook says and lets the agent carry on, at most three times", async () => {
+		const model = new MockLanguageModelV4({
+			doGenerate: [answer("Done."), answer("Done again."), answer("Still done."), answer("Really done."), answer("never read")],
+		});
+		let asked = 0;
+		const result = await runAgent({
+			model,
+			sandbox: fake(),
+			messages: ask,
+			beforeFinish: async () => (++asked, "[Automatic note] Write the demo."),
+		});
+		expect(asked).toBe(3);
+		expect(sent(model, 1)).toContain("Write the demo.");
+		expect(result.text).toBe("Really done.");
+		expect(model.doGenerateCalls).toHaveLength(4);
+	});
+
+	it("finishes at once when the hook has nothing to say", async () => {
+		const model = new MockLanguageModelV4({ doGenerate: [answer("Done.")] });
+		await runAgent({ model, sandbox: fake(), messages: ask, beforeFinish: async () => null });
+		expect(model.doGenerateCalls).toHaveLength(1);
+	});
+});

@@ -30,7 +30,9 @@ export function bashTool(sandbox: Sandbox, env?: Record<string, string>) {
 			"Run a shell command in the workspace and return its output and exit code. " +
 			"Use it to install dependencies, run tests and builds, and use git. The working " +
 			"directory carries over from one call to the next, but exported variables do not: " +
-			"set them in the command or chain with &&. Commands must not wait for input and " +
+			"set them in the command or chain with &&. Do the whole job of one step in one call: " +
+			"chain related commands (a && b && c) and print what you need to see, instead of one " +
+			"call per command. Commands must not wait for input and " +
 			"must finish: for a server, a watcher or anything long-running use bash_start. " +
 			"Prefer the read, edit, grep, glob and list tools for working with files.",
 		inputSchema: z.object({
