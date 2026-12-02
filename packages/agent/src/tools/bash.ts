@@ -22,7 +22,35 @@ function unwrap(stdout: string) {
 	return { output: stdout.slice(0, at), cwd: cwd || undefined };
 }
 
-export function bashTool(sandbox: Sandbox, env?: Record<string, string>) {
+/** Passes on output as it comes, without the folder report that ends every command. */
+function withoutReport(pass: (text: string) => void) {
+	let held = "";
+	let ended = false;
+	return (text: string) => {
+		if (ended) return;
+		held += text;
+		const at = held.indexOf(`\n${CWD_MARKER}`);
+		if (at !== -1) {
+			ended = true;
+			if (at > 0) pass(held.slice(0, at));
+			return;
+		}
+		// The start of the marker may arrive in one piece and the rest in the next.
+		const marker = `\n${CWD_MARKER}`;
+		let keep = 0;
+		for (let size = Math.min(marker.length - 1, held.length); size > 0; size--) {
+			if (held.endsWith(marker.slice(0, size))) {
+				keep = size;
+				break;
+			}
+		}
+		const out = held.slice(0, held.length - keep);
+		held = held.slice(held.length - keep);
+		if (out) pass(out);
+	};
+}
+
+export function bashTool(sandbox: Sandbox, env?: Record<string, string>, onOutput?: (text: string) => void) {
 	// The folder the last command ended in. Exported variables and functions do not carry over.
 	let cwd: string | undefined;
 	return tool({
@@ -53,6 +81,7 @@ export function bashTool(sandbox: Sandbox, env?: Record<string, string>) {
 				env,
 				timeoutMs: seconds * 1000,
 				signal: abortSignal,
+				onOutput: onOutput && withoutReport(onOutput),
 			});
 
 			const split = unwrap(result.stdout);

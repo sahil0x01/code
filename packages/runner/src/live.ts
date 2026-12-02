@@ -2,6 +2,19 @@ import type { AgentDelta } from "@prefill/agent";
 import type { RunLive } from "@prefill/db";
 
 const KEEP_CHARS = 4000;
+// A build prints far more than is worth keeping; the most recent part is what shows how it is going.
+const KEEP_OUTPUT_CHARS = 6000;
+const HOLD_OUTPUT_CHARS = 24_000;
+
+/** Makes a terminal's output readable as plain text: no colours, and a progress line shows only its last state. */
+export function tidyOutput(text: string) {
+	return text
+		.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, "")
+		.replace(/\r\n/g, "\n")
+		.split("\n")
+		.map((line) => line.slice(line.lastIndexOf("\r") + 1))
+		.join("\n");
+}
 const DEFAULT_EVERY_MS = 400;
 
 /**
@@ -17,6 +30,7 @@ export function liveWriter(options: {
 	let reasoning = "";
 	let text = "";
 	let tool: string | null = null;
+	let output = "";
 	let dirty = false;
 	let timer: NodeJS.Timeout | undefined;
 	let writing: Promise<void> = Promise.resolve();
@@ -32,6 +46,7 @@ export function liveWriter(options: {
 				reasoning: options.clean(reasoning).slice(-KEEP_CHARS),
 				text: options.clean(text).slice(-KEEP_CHARS),
 				tool,
+				...(output && { output: tidyOutput(options.clean(output)).slice(-KEEP_OUTPUT_CHARS) }),
 			};
 			await options.save(live).catch(() => {});
 		});
@@ -40,6 +55,7 @@ export function liveWriter(options: {
 	return {
 		add(delta: AgentDelta) {
 			if (delta.kind === "tool") tool = delta.name;
+			else if (delta.kind === "output") output = (output + delta.text).slice(-HOLD_OUTPUT_CHARS);
 			else if (delta.kind === "reasoning") reasoning += delta.text;
 			else text += delta.text;
 			dirty = true;
@@ -55,6 +71,7 @@ export function liveWriter(options: {
 			reasoning = "";
 			text = "";
 			tool = null;
+			output = "";
 		},
 	};
 }

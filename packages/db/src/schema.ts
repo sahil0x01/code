@@ -434,6 +434,8 @@ export type RunLive = {
 	text: string;
 	/** The tool whose call the model is writing. */
 	tool: string | null;
+	/** The end of what a command prints while it runs. */
+	output?: string;
 };
 
 export type RunRecording =

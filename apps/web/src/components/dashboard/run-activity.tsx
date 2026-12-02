@@ -70,6 +70,23 @@ function Thought({ text, tokens, live }: { text: string; tokens: number; live: b
 	);
 }
 
+/** What a command is printing right now, following the newest line like a terminal. */
+function LiveOutput({ text }: { text: string }) {
+	const box = useRef<HTMLPreElement>(null);
+	useEffect(() => {
+		if (box.current) box.current.scrollTop = box.current.scrollHeight;
+	}, [text]);
+	return (
+		<pre
+			ref={box}
+			aria-label="Command output"
+			className="max-h-56 overflow-auto whitespace-pre-wrap break-words border border-border bg-surface p-3 font-mono text-xs text-muted"
+		>
+			{text}
+		</pre>
+	);
+}
+
 const monoLabel = new Set(["bash", "bash_start", "grep", "glob"]);
 
 /** `+3 −1` after a change to a file, like a diff summary. */
@@ -373,6 +390,7 @@ export function RunActivity({ chatId, runId, active, running, steps, steered = [
 					{item.kind === "steered" && item.node}
 				</div>
 			))}
+			{running && pending?.output && <LiveOutput text={pending.output} />}
 			{running && (
 				<p className="font-mono text-xs text-muted">
 					<Doing

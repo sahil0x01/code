@@ -268,3 +268,41 @@ describe.skipIf(!hasDocker)("Agent37Driver commands", () => {
 		await expect(running()).resolves.toBe("0");
 	});
 });
+
+describe("Agent37Driver watching a command", () => {
+	it("passes output on while the command runs and still returns all of it", async () => {
+		let polls = 0;
+		const { driver, sent } = service((command) => {
+			if (command.includes("base64 -w0")) {
+				polls++;
+				// Two polls see "hel" and "lo", then nothing more.
+				const part = polls === 1 ? "hel" : polls === 2 ? "lo" : "";
+				const out = Buffer.from(part).toString("base64");
+				return reply(200, { exit_code: 0, stdout: `${out}\n\n`, stderr: "", truncated: false });
+			}
+			if (command.includes("/tmp/.pf-out-")) {
+				// The command itself: it takes a while.
+				return new Promise((resolve) =>
+					setTimeout(() => resolve(reply(200, { exit_code: 0, stdout: "hello", stderr: "", truncated: false })), 5000),
+				);
+			}
+			return reply(200, { exit_code: 0, stdout: "", stderr: "", truncated: false });
+		});
+		const sandbox = await driver.create();
+		const seen: string[] = [];
+		const result = await sandbox.exec("cargo build", { onOutput: (text) => seen.push(text), timeoutMs: 20_000 });
+
+		expect(seen.join("")).toBe("hello");
+		expect(result.stdout).toBe("hello");
+		const script = String(sent.find((call) => String(call.body?.command).includes("cargo build"))?.body?.command);
+		expect(script).toContain("> /tmp/.pf-out-");
+	}, 15_000);
+
+	it("leaves a command alone when nobody is watching", async () => {
+		const { driver, sent } = service(ok);
+		const sandbox = await driver.create();
+		await sandbox.exec("echo hi");
+		const script = String(sent.find((call) => String(call.body?.command).includes("echo hi"))?.body?.command);
+		expect(script).not.toContain(".pf-out-");
+	});
+});

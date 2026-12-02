@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -27,6 +28,7 @@ type RunOptions = {
 	input?: string | Uint8Array;
 	env?: Record<string, string>;
 	timeoutMs?: number;
+	onOutput?: (text: string) => void;
 };
 
 type RunResult = {
@@ -84,8 +86,26 @@ function runDocker(args: string[], options: RunOptions = {}): Promise<RunResult>
 				}, options.timeoutMs)
 			: undefined;
 
-		child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
-		child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
+		// A decoder per stream keeps a character that is split between two chunks whole.
+		const seen = options.onOutput ? [new StringDecoder("utf8"), new StringDecoder("utf8")] : undefined;
+		const tell = (index: 0 | 1, chunk: Buffer) => {
+			const text = seen?.[index]?.write(chunk);
+			if (text) {
+				try {
+					options.onOutput?.(text);
+				} catch {
+					// Watching must never break the command.
+				}
+			}
+		};
+		child.stdout.on("data", (chunk: Buffer) => {
+			out.push(chunk);
+			tell(0, chunk);
+		});
+		child.stderr.on("data", (chunk: Buffer) => {
+			err.push(chunk);
+			tell(1, chunk);
+		});
 		// EPIPE when the command exits without reading its input.
 		child.stdin.on("error", () => {});
 
@@ -292,6 +312,7 @@ class DockerSandbox implements Sandbox {
 				input: options.input,
 				env,
 				timeoutMs: timeoutMs + 10_000,
+				onOutput: options.onOutput,
 			});
 		} finally {
 			clearTimeout(timer);

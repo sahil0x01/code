@@ -9,6 +9,11 @@ export type ExecOptions = {
 	input?: string;
 	/** Aborting kills every process in the sandbox, like a timeout does. */
 	signal?: AbortSignal;
+	/**
+	 * Called with the command's output (stdout and stderr, as text) while it runs, so a long build
+	 * can be watched. The result still holds all of it. Chunks may arrive late or in bursts.
+	 */
+	onOutput?: (text: string) => void;
 };
 
 export type ExecResult = {

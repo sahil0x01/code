@@ -193,7 +193,7 @@ const VERIFY_TIMEOUT_MS = 10 * 60_000;
 const VERIFY_OUTPUT_CHARS = 4000;
 const DEFAULT_HEARTBEAT_MS = 15_000;
 const DEFAULT_CHECKPOINT_STEPS = 5;
-const DEFAULT_MAX_DISK_MB = 2048;
+const DEFAULT_MAX_DISK_MB = 3072;
 /** How long a run waits, once the agent is done, to hear whether its last messages were read. */
 const STEERING_SETTLE_MS = 5_000;
 // Both of our own models take a million tokens.
@@ -1062,6 +1062,9 @@ async function perform(
 
 	if (diskExceeded) {
 		agentError = new Error(`Stopped: the workspace grew past ${maxDiskMb} MB.`);
+		// A full disk makes git fail, and the work would be lost. Generated folders that git ignores
+		// (node_modules, target, build output) can be made again, so they go first.
+		if (!readOnly) await sandbox.exec("git clean -fdXq", { timeoutMs: 120_000 }).catch(() => {});
 	}
 
 	// Whatever happened, keep the work done so far. A merge is saved only when it is sound.
