@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { StringDecoder } from "node:string_decoder";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { agent37Template } from "../image/agent37.mjs";
@@ -32,6 +33,9 @@ const WRITE_CHUNK_BYTES = 60_000;
 // Becomes 400 KB of base64, inside the 512 KB output limit.
 const READ_CHUNK_BYTES = 300_000;
 const RETRIES = 4;
+// How often a running command's new output is fetched, and the most one fetch brings.
+const WATCH_EVERY_MS = 2000;
+const WATCH_CHUNK_BYTES = 40_000;
 // A whole file read or write is tried this many more times after a gateway timeout.
 const FILE_RETRIES = 2;
 
@@ -148,12 +152,20 @@ class Agent37Sandbox implements Sandbox {
 			stdin = ` < ${file}`;
 		}
 		const timeoutMs = Math.min(options.timeoutMs ?? DEFAULT_EXEC_TIMEOUT_MS, MAX_EXEC_MS);
+		// To be watched, output goes to files that are read while the command runs, and is
+		// printed again at the end so the result is the same as without watching.
+		const watched = options.onOutput !== undefined;
+		const outFile = `/tmp/.pf-out-${tag}`;
+		const errFile = `/tmp/.pf-err-${tag}`;
 		// Its own process group, so a timeout can end everything the command started.
 		const script = [
 			...exports,
 			`cd ${quote(options.cwd ?? this.workdir)} || exit 126`,
-			`setsid -w sh -c 'echo $$ > "$0"; exec sh -c "$1"' ${pidFile} ${quote(command)}${stdin}`,
+			`setsid -w sh -c 'echo $$ > "$0"; exec sh -c "$1"' ${pidFile} ${quote(command)}${stdin}${
+				watched ? ` > ${outFile} 2> ${errFile}` : ""
+			}`,
 			"code=$?",
+			...(watched ? [`cat ${outFile}; cat ${errFile} >&2`, `rm -f ${outFile} ${errFile}`] : []),
 			`rm -f ${pidFile} /tmp/.pf-in-${tag}`,
 			"exit $code",
 		].join("\n");
@@ -168,6 +180,8 @@ class Agent37Sandbox implements Sandbox {
 		const onAbort = () => stop("abort");
 		options.signal?.addEventListener("abort", onAbort, { once: true });
 
+		const watching = new AbortController();
+		const watcher = watched ? this.watch(outFile, errFile, options.onOutput, watching.signal) : undefined;
 		try {
 			const reply = await this.run(script, timeoutMs + 30_000, interrupt.signal);
 			return {
@@ -191,6 +205,47 @@ class Agent37Sandbox implements Sandbox {
 		} finally {
 			clearTimeout(timer);
 			options.signal?.removeEventListener("abort", onAbort);
+			watching.abort();
+			await watcher;
+			if (watched) await this.run(`rm -f ${outFile} ${errFile}`, 20_000).catch(() => {});
+		}
+	}
+
+	/** Fetches what the command has printed so far, again and again, until told to stop. */
+	private async watch(
+		outFile: string,
+		errFile: string,
+		onOutput: ((text: string) => void) | undefined,
+		signal: AbortSignal,
+	) {
+		const at = [0, 0];
+		const decoders = [new StringDecoder("utf8"), new StringDecoder("utf8")];
+		const part = (file: string, from: number) =>
+			`tail -c +${from + 1} ${file} 2>/dev/null | head -c ${WATCH_CHUNK_BYTES} | base64 -w0; echo`;
+		while (!signal.aborted) {
+			await new Promise<void>((resolve) => {
+				const done = () => {
+					clearTimeout(wait);
+					signal.removeEventListener("abort", done);
+					resolve();
+				};
+				const wait = setTimeout(done, WATCH_EVERY_MS);
+				signal.addEventListener("abort", done, { once: true });
+			});
+			if (signal.aborted) return;
+			try {
+				const reply = await this.run(`${part(outFile, at[0] ?? 0)}\n${part(errFile, at[1] ?? 0)}`, 15_000, signal);
+				const lines = reply.stdout.split("\n");
+				for (const index of [0, 1] as const) {
+					const bytes = Buffer.from(lines[index]?.trim() ?? "", "base64");
+					if (bytes.length === 0) continue;
+					at[index] = (at[index] ?? 0) + bytes.length;
+					const text = decoders[index]?.write(bytes);
+					if (text) onOutput?.(text);
+				}
+			} catch {
+				// Watching is a courtesy: a missed fetch is made up for by the next one.
+			}
 		}
 	}
 

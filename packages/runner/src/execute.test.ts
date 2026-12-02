@@ -641,7 +641,7 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 
 	it("tells the agent when setup fails, and still runs it", async () => {
 		const { runId } = await setup({ installCommand: "echo boom >&2; exit 3" });
-		const model = new MockLanguageModelV4({ doGenerate: [answer("I will work around it.")] });
+		const model = new MockLanguageModelV4({ doGenerate: [answer("The install failed, and nothing else needed it.")] });
 
 		const result = await executeRun(deps(model), runId);
 

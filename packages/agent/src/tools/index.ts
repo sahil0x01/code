@@ -28,9 +28,11 @@ export type ToolsOptions = {
 	requireRead?: boolean;
 	/** Checks a file after each change. A quick syntax check unless given. */
 	diagnose?: Diagnose;
+	/** Gets what a bash command prints while it runs. */
+	onOutput?: (text: string) => void;
 };
 
-export function createTools({ sandbox, env, images, todos, requireRead = true, diagnose }: ToolsOptions) {
+export function createTools({ sandbox, env, images, todos, requireRead = true, diagnose, onOutput }: ToolsOptions) {
 	const lock = createFileLock(sandbox.workdir);
 	const state = requireRead ? createFileState(sandbox.workdir) : undefined;
 	const check = diagnose ?? syntaxCheck(sandbox);
@@ -42,7 +44,7 @@ export function createTools({ sandbox, env, images, todos, requireRead = true, d
 		edit: editTool(sandbox, lock, state, check),
 		multi_edit: multiEditTool(sandbox, lock, state, check),
 		write: writeTool(sandbox, lock, state, check),
-		bash: bashTool(sandbox, env),
+		bash: bashTool(sandbox, env, onOutput),
 		...backgroundTools(sandbox, env),
 		todo: todoTool(todos ?? createTodoList()),
 	};

@@ -64,7 +64,9 @@ export type AgentRun = {
 /** A piece of the model's output as it arrives. */
 export type AgentDelta =
 	| { kind: "reasoning" | "text"; text: string }
-	| { kind: "tool"; name: string };
+	| { kind: "tool"; name: string }
+	/** What a command prints while it runs. */
+	| { kind: "output"; text: string };
 
 export type RunAgentOptions = {
 	model: LanguageModel;
@@ -175,7 +177,13 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 	const overBudget = () => usedWith(steps) >= limits.maxTokens || costOf(steps) >= limits.maxCost;
 
 	const todos = createTodoList();
-	const builtIn = createTools({ sandbox: options.sandbox, env: options.env, images: options.toolImages, todos });
+	const builtIn = createTools({
+		sandbox: options.sandbox,
+		env: options.env,
+		images: options.toolImages,
+		todos,
+		onOutput: options.onDelta && ((text) => options.onDelta?.({ kind: "output", text })),
+	});
 	const guided = readWithGuidance(builtIn.read, options.sandbox);
 	builtIn.read = guided.read;
 	const task = taskTool({

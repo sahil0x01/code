@@ -1,6 +1,6 @@
 import type { RunLive } from "@prefill/db";
 import { describe, expect, it } from "vitest";
-import { liveWriter } from "./live";
+import { liveWriter, tidyOutput } from "./live";
 import { redactor } from "./redact";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -67,5 +67,30 @@ describe("liveWriter", () => {
 		expect(saved.length).toBeGreaterThan(3);
 		for (const live of saved) expect(live.text).not.toContain("sk-v");
 		expect(saved.at(-1)?.text).toContain("The key is [hidden] and that is all");
+	});
+});
+
+describe("command output", () => {
+	it("is saved with the live step, cleaned, and dropped with the step", async () => {
+		const saved: RunLive[] = [];
+		const writer = liveWriter({
+			save: async (live) => void saved.push(live),
+			clean: (t) => t.replaceAll("sk-secret", "[hidden]"),
+			everyMs: 20,
+		});
+
+		writer.add({ kind: "output", text: "   Compiling a v1\nkey sk-secret\n" });
+		writer.add({ kind: "output", text: "   Compiling b v1\n" });
+		await wait(60);
+		expect(saved.at(-1)?.output).toBe("   Compiling a v1\nkey [hidden]\n   Compiling b v1\n");
+
+		await writer.next(1);
+		writer.add({ kind: "text", text: "done" });
+		await wait(40);
+		expect(saved.at(-1)?.output).toBeUndefined();
+	});
+
+	it("shows a progress line as its last state and drops colour codes", () => {
+		expect(tidyOutput("\u001b[32mok\u001b[0m\n10%\r50%\r100%\nnext")).toBe("ok\n100%\nnext");
 	});
 });
