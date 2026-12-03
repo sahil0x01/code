@@ -27,6 +27,10 @@ const DAYTONA_HOURLY_COST = { plain: 66_600, browser: 133_200 };
 // Agent37's list prices, read 2026-11-28: $0.80 per vCPU, $0.70 per GiB of memory and $0.09
 // per GiB of disk for 730 hours, for its smallest shape (2 vCPU, 4 GiB, 4 GiB disk).
 const AGENT37_HOURLY_COST = { plain: 6_521, browser: 6_521 };
+// Compute bills at 2.5 times for a VM and 4 times for a performance instance: (2 x $0.80 + 4 x $0.70) x the
+// multiplier + 12 GiB of disk at $0.09, over 730 hours.
+const AGENT37_VM_HOURLY_COST = { plain: 16_548, browser: 16_548 };
+const AGENT37_PERFORMANCE_HOURLY_COST = { plain: 25_589, browser: 25_589 };
 
 let cached: Promise<RunnerDeps> | undefined;
 
@@ -48,8 +52,13 @@ export function getDeps(): Promise<RunnerDeps> {
 			// Names are worked out only when not given, since that reads the Dockerfiles.
 			const plain = env.AGENT37_TEMPLATE ?? agent37Templates().plain;
 			recordingImage = async () => env.AGENT37_BROWSER_TEMPLATE ?? agent37Templates().browser;
-			sandbox = { driver: new Agent37Driver({ apiKey: env.AGENT37_API_KEY, template: plain }) };
-			sandboxHourlyCost = AGENT37_HOURLY_COST;
+			const instanceType = env.AGENT37_INSTANCE_TYPE;
+			sandbox = { driver: new Agent37Driver({ apiKey: env.AGENT37_API_KEY, template: plain, instanceType }) };
+			sandboxHourlyCost = {
+				default: AGENT37_HOURLY_COST,
+				vm: AGENT37_VM_HOURLY_COST,
+				performance: AGENT37_PERFORMANCE_HOURLY_COST,
+			}[instanceType];
 		} else if (env.SANDBOX_DRIVER === "daytona" && env.DAYTONA_API_KEY) {
 			const apiKey = env.DAYTONA_API_KEY;
 			recordingImage = async () => (await ensureDaytonaRecordingSnapshot(apiKey)).snapshot;

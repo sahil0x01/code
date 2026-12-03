@@ -23,7 +23,7 @@ export function proofInstructions(app: { port: number } | undefined) {
 Choose by what you changed:
 - Something a user sees or does in the web app (frontend or full stack): write a Playwright script to ${SCRIPT_PATH} that walks through the whole feature as a user would, from where they start to the final result, and checks it with expect. You will be asked for it if it is missing or fails. It must be an ES module like:
 export default async ({ page, expect, shot }) => { await page.goto("/"); /* use the feature step by step, assert the result with expect */ await shot("What this shows"); };
-Do not import anything, do not start the app (it is started for you on port ${app.port}), and keep it under 30 seconds. \`shot\` saves a screenshot; call it at up to three moments that matter. Prefer role, label and text locators. To try the same steps first, pass the script to the check_app tool, leaving out \`shot\`.
+Do not import anything, do not start the app (it is started for you on port ${app.port}), and keep it under 30 seconds. If you started the app or any server yourself while working, stop it before you finish (kill its process): a copy left running holds the port, and the app cannot start for the recording. \`shot\` saves a screenshot; call it at up to three moments that matter. Prefer role, label and text locators. To try the same steps first, pass the script to the check_app tool, leaving out \`shot\`.
 - Behaviour that does not show in a web page (an API, a job, a background change, a CLI): instead ${commands}
 When a change has both, write the script; it can call the API through \`page.request\` too.`;
 }
@@ -284,7 +284,8 @@ export async function captureProof(sandbox: Sandbox, input: ProofInput): Promise
 	if (input.app && script !== undefined) {
 		const web = await recordChange(sandbox, { ...input.app, script, env: input.env, signal: input.signal });
 		if (web.status === "recorded") return { ...web, kind: "web" };
-		return pageProof(sandbox, input, `The web app could not be recorded. ${web.message}`);
+		const why = web.detail.trim() ? `\n${tail(web.detail.trim(), 800)}` : "";
+		return pageProof(sandbox, input, `The web app could not be recorded. ${web.message}${why}`);
 	}
 	const asked = (await listedCommands(sandbox)).length > 0;
 	return asked || changesCode(input.changed) ? pageProof(sandbox, input) : null;

@@ -8,7 +8,7 @@ A run's commands could send your project's variables anywhere. Restricting the n
 | `SANDBOX_NETWORK=open` | No limit from us. Default with Daytona |
 | `SANDBOX_ALLOW_DOMAINS` | Extra domains, comma separated. `*.example.com` includes subdomains |
 
-The default list is in `packages/sandbox/src/network.ts`. If tests need an outside API or database, add its
+The default list is in `packages/sandbox/src/network.ts`. It includes the main container registries (Docker Hub and the hosts it serves layers from, GHCR, Quay, MCR, public ECR) so a VM sandbox can pull images; each is also a place data could be sent to. If tests need an outside API or database, add its
 domain. Only web traffic (ports 80 and 443) passes with Docker, so a database on another port stays
 unreachable there.
 

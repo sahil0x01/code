@@ -113,6 +113,7 @@ is used up, which can leave it slightly below zero. Other settings, all optional
 | --- | --- | --- | --- |
 | `MAX_RUNNING_PER_USER` | `.env.worker` | 5 | runs one user has working at once |
 | `WORKER_CONCURRENCY` | `.env.worker` | 10 | runs at once for everyone; keep it within your Agent37 sandbox limit |
+| `AGENT37_INSTANCE_TYPE` | `.env.worker` | `vm` | `vm` can run Docker and costs 2.5 times `default`; rebuild the templates after the images change (see `agent37.md`) |
 | `FREE_CREDITS_PER_MONTH` | `.env.production` | 50 | accounts without an invite that get free credits each month |
 | `FREE_CREDITS_MIN_ACCOUNT_DAYS` | `.env.production` | 30 | how old such an account's GitHub account must be |
 
