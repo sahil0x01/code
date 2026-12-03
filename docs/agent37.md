@@ -22,7 +22,8 @@ AGENT37_API_KEY=sk_live_... pnpm --filter @prefill/sandbox agent37:templates
   $12.08 a month for this shape against $5.48, roughly $0.0165 an hour against $0.0075) and takes longer to
   start. The type is fixed when a sandbox is made. Set `AGENT37_INSTANCE_TYPE=default` for the cheaper sandbox
   without Docker; `performance` (4 times) is also accepted.
-- Both images contain Docker Engine, Compose and buildx. After creating a VM the driver starts `dockerd` as
+- The hosted images (the Dockerfiles plus `packages/sandbox/image/toolchains.dockerfile`, added only when building the
+  Agent37 template, so the local Docker images and CI stay small) contain Docker Engine, Compose and buildx. After creating a VM the driver starts `dockerd` as
   root with its data in `/home/node/docker`, on the billed disk as Agent37 asks, and waits for it. The user
   `node` is in the `docker` group. If the daemon does not start the sandbox is still handed over, and the agent
   finds out with `docker info`. Locally (the Docker driver) there is no daemon, so the agent has the client only.
