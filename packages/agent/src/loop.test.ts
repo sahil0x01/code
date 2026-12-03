@@ -4,6 +4,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { runAgent } from "./agent";
 import { CLEARED, compacted, trimmed } from "./compact";
+import { writesFileByHand } from "./guards";
 import { answer, toolCalls } from "./testing";
 import { contextTools } from "./tools/context";
 
@@ -110,6 +111,44 @@ describe("a call that keeps failing", () => {
 		});
 		await runAgent({ model, sandbox: fake(2), messages: ask });
 		expect(sent(model, 3)).not.toContain("same call three times");
+	});
+});
+
+describe("files written through the shell", () => {
+	it("tells a hand-written file from ordinary output", () => {
+		const yes = ["cat > a.py <<'EOF'\nx\nEOF", "echo hi > a.txt", "printf '%s' x >> notes.md", "tee x.txt <<EOF\nz\nEOF"];
+		const no = ["npm test > /tmp/out.log 2>&1", "ls > /dev/null", "echo done", "cat a.py", "python3 - <<'EOF'\nprint(1)\nEOF", "make 2>&1 | tail -5"];
+		for (const command of yes) expect(writesFileByHand(command), command).toBe(true);
+		for (const command of no) expect(writesFileByHand(command), command).toBe(false);
+	});
+
+	const heredoc = (name: string) => bash(`cat > ${name} <<'EOF'\nhello\nEOF`);
+
+	it("reminds the model of the write tool after two such files, once", async () => {
+		const model = new MockLanguageModelV4({
+			doGenerate: [heredoc("a.txt"), heredoc("b.txt"), heredoc("c.txt"), bash("npm test"), answer("Done.")],
+		});
+		await runAgent({ model, sandbox: fake(), messages: ask, checkBeforeFinish: false });
+		expect(sent(model, 1)).not.toContain("written 2 files through bash");
+		expect(sent(model, 2)).toContain("written 2 files through bash");
+		expect(sent(model, 3)).toContain("written 2 files through bash");
+		expect(sent(model, 4).match(/written \d+ files through bash/g)).toHaveLength(1);
+	});
+
+	it("leaves ordinary commands and a model that uses the write tool alone", async () => {
+		const model = new MockLanguageModelV4({
+			doGenerate: [bash("npm test > /tmp/out.log 2>&1"), bash("echo done"), bash("ls > /dev/null"), write(), write(), answer("Done.")],
+		});
+		await runAgent({ model, sandbox: fake(), messages: ask, checkBeforeFinish: false });
+		expect(sent(model, 5)).not.toContain("through bash");
+	});
+
+	it("does not run on a read-only turn", async () => {
+		const model = new MockLanguageModelV4({
+			doGenerate: [heredoc("a.txt"), heredoc("b.txt"), heredoc("c.txt"), answer("Done.")],
+		});
+		await runAgent({ model, sandbox: fake(), messages: ask, readOnly: true, checkBeforeFinish: false });
+		expect(sent(model, 3)).not.toContain("through bash");
 	});
 });
 

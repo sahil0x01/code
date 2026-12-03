@@ -2,7 +2,7 @@ import type { AgentStep } from "./agent";
 
 const CHANGES = new Set(["edit", "multi_edit", "write"]);
 const CHECK_TOOLS = new Set(["check_app"]);
-const CHECK_COMMAND =
+export const CHECK_COMMAND =
 	/\b(tests?|vitest|jest|pytest|mocha|tsc|typecheck|type-check|lint|eslint|biome|ruff|mypy|pyright|build|check|rspec|phpunit|gradle|mvn|ctest|playwright|clippy|make|cargo (?:check|test|build)|go (?:test|build|vet)|dotnet (?:test|build))\b/i;
 const FAILED = /\[(?:exit code: [1-9]\d*|timed out)/;
 
@@ -88,6 +88,35 @@ export function notesStale(steps: AgentStep[]): boolean {
 	return changed;
 }
 
+const REDIRECT = String.raw`(?<![\d&])>{1,2}\s*(?!/dev/|/tmp/|&)[\w./~$"'-]+`;
+const HEREDOC = /<<-?\s*['"]?\w+/;
+const TO_FILE = new RegExp(`${REDIRECT}|\\btee\\s+(?:-a\\s+)?(?!/dev/|/tmp/)[\\w./~$"'-]+`);
+const ECHO_TO_FILE = new RegExp(`^\\s*(?:echo|printf)\\b[^|;&\\n]*?${REDIRECT}`, "m");
+
+/**
+ * A shell command that writes a file by hand: a heredoc or an echo into a path. The write and
+ * edit tools check the result and refuse to overwrite what was not read. Output of a command
+ * sent to a log or to /tmp is not this.
+ */
+export function writesFileByHand(command: string) {
+	return (HEREDOC.test(command) && TO_FILE.test(command)) || ECHO_TO_FILE.test(command);
+}
+
+/** Calls that wrote a file through the shell. */
+export function shellWrites(steps: AgentStep[]): number {
+	let count = 0;
+	for (const step of steps) {
+		for (const call of callsOf(step)) {
+			const command = (call.input as { command?: unknown } | undefined)?.command;
+			if (call.name === "bash" && typeof command === "string" && writesFileByHand(command)) count++;
+		}
+	}
+	return count;
+}
+
+/** The model is reminded after this many such writes, and again after the second number. */
+export const SHELL_WRITE_NUDGE_AT = [2, 8] as const;
+
 /** Enough changes that the work has steps worth keeping a plan for. */
 const PLAN_AFTER_CHANGES = 3;
 
@@ -142,6 +171,8 @@ export const NUDGES = {
 		"[Automatic note] This is a large change and no one has reviewed it. Call the task tool with kind review now, fix the real problems it finds, and run the checks again. If it finds nothing, finish.",
 	stuck: (call: string) =>
 		`[Automatic note] You have made this same call three times in a row and it failed each time: ${call.slice(0, 300)}. Do not run it again unchanged. Step back: read the error carefully, check your assumptions, and try a different approach, or say plainly what blocks you.`,
+	shell: (count: number) =>
+		`[Automatic note] You have written ${count} files through bash (heredocs or echo into a path). Use the write tool to create a file and edit or multi_edit to change one: they check the syntax, refuse to overwrite a file you have not read, and show the result. Keep bash for running commands.`,
 	unverified:
 		"[Automatic note] You changed code but have not run a test, build, typecheck or lint since your last change. Run the checks that cover it now, and fix what they show. If this project has no way to check, say so in your summary instead.",
 	failing:

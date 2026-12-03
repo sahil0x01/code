@@ -30,6 +30,7 @@ import {
 	type WorkspaceSpec,
 	writeAddedSkills,
 	contextTools,
+	describeWorkspace,
 } from "@prefill/agent";
 import type { FetchSkillResult, SkillHit, SkillSource } from "@prefill/agent/skill-source";
 import { parseMessage } from "@prefill/agent/commands";
@@ -575,6 +576,7 @@ async function perform(
 			: { state: "current" };
 	// Read before the agent runs, so a run cannot rewrite the rules it was given.
 	const rules = await readProjectRules(sandbox);
+	const overview = await describeWorkspace(sandbox);
 	// The project's added skills come after the repository's, which win a shared name.
 	await writeAddedSkills(sandbox, context.skills);
 	const skills = [...(await readSkills(sandbox)), ...(await readSkills(sandbox, [ADDED_SKILLS_DIR]))].filter(
@@ -967,7 +969,7 @@ async function perform(
 				instructions: instructionsFor(
 					context,
 					branch,
-					[setup, describeDetected(detected)].filter(Boolean).join("\n") || undefined,
+					[setup, describeDetected(detected), overview].filter(Boolean).join("\n") || undefined,
 					before.steps > 0,
 					recorder ? proofInstructions(app) : undefined,
 					rules,
