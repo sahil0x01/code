@@ -46,7 +46,32 @@ export type Agent37Options = {
 	fetcher?: typeof fetch;
 	/** The first wait before trying a busy service again. It doubles each time. */
 	retryMs?: number;
+	/**
+	 * A "vm" is a whole machine with its own kernel, the only type that can run a Docker daemon,
+	 * at 2.5 times the price of "default". Fixed when a sandbox is made. Defaults to "vm".
+	 */
+	instanceType?: Agent37InstanceType;
 };
+
+export type Agent37InstanceType = "default" | "vm" | "performance";
+
+// Containers keep their data on the billed disk, as Agent37 asks of a Docker host.
+const DOCKER_DATA = "/home/node/docker";
+// Starts the daemon in the background and waits for it. Images made before Docker was added have
+// no daemon, and then nothing is started.
+// The VM's kernel is modular and Agent37 puts its modules in the image, but nothing loads them: bridge
+// networking and iptables fail until they are. The socket belongs to the group node, since the exec
+// call starts commands without the user's other groups.
+const DOCKER_MODULES =
+	"overlay bridge br_netfilter veth nf_tables nft_compat nft_chain_nat nf_nat nf_conntrack xt_conntrack xt_MASQUERADE xt_addrtype xt_nat xt_mark ip_tables iptable_nat";
+const START_DOCKER = [
+	`command -v dockerd >/dev/null 2>&1 || exit 0`,
+	`if command -v modprobe >/dev/null 2>&1; then for m in ${DOCKER_MODULES}; do modprobe "$m" 2>/dev/null; done; fi`,
+	`mkdir -p ${DOCKER_DATA} && chown node:node ${DOCKER_DATA}`,
+	`(setsid dockerd --group node --data-root ${DOCKER_DATA} >/var/log/dockerd.log 2>&1 </dev/null &)`,
+	`for i in $(seq 1 60); do docker info >/dev/null 2>&1 && exit 0; sleep 1; done`,
+	`exit 0`,
+].join("\n");
 
 export class Agent37Error extends SandboxError {
 	constructor(
@@ -115,7 +140,7 @@ class Agent37Sandbox implements Sandbox {
 		private connection: Connection,
 	) {}
 
-	run(script: string, timeoutMs: number, signal?: AbortSignal) {
+	run(script: string, timeoutMs: number, signal?: AbortSignal, user?: "root") {
 		if (Buffer.byteLength(script) > MAX_SCRIPT_BYTES) {
 			throw new SandboxError("The command is too long for this sandbox. Put it in a file and run that.");
 		}
@@ -123,7 +148,7 @@ class Agent37Sandbox implements Sandbox {
 			method: "POST",
 			url: `${EXEC_API}/instances/${this.id}/exec`,
 			// The name makes a repeated request the same command, not a second one.
-			body: { command: script, name: randomBytes(12).toString("hex") },
+			body: { command: script, name: randomBytes(12).toString("hex"), ...(user && { user }) },
 			timeoutMs,
 			signal,
 		});
@@ -352,6 +377,7 @@ export class Agent37Driver implements SandboxDriver {
 				body: {
 					// For this driver an image is the name of another template.
 					template: options.image ?? this.options.template,
+					type: this.options.instanceType ?? "vm",
 					resources: RESOURCES,
 					network,
 					name: LABEL,
@@ -370,6 +396,10 @@ export class Agent37Driver implements SandboxDriver {
 		try {
 			const made = await sandbox.run(`mkdir -p -- ${quote(workdir)}`, 2 * 60_000);
 			if (made.exit_code !== 0) throw new SandboxError(`Cannot create ${workdir}: ${made.stderr.trim()}`);
+			// A failure here leaves a sandbox without Docker, which the agent finds out with docker info.
+			if ((this.options.instanceType ?? "vm") !== "default") {
+				await sandbox.run(START_DOCKER, 2 * 60_000, undefined, "root").catch(() => {});
+			}
 		} catch (error) {
 			await sandbox.destroy().catch(() => {});
 			throw error;

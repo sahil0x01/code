@@ -13,7 +13,8 @@ const reply = (status: number, body: unknown) => new Response(JSON.stringify(bod
 type Sent = { method: string; url: string; headers: Record<string, string>; body?: Record<string, unknown> };
 
 // Stands in for the service. `exec` answers the command calls.
-function service(exec: (command: string) => Promise<Response> | Response = () => reply(200, {})) {
+// A plain sandbox unless a test asks for the driver's own default, a VM, which also starts Docker.
+function service(exec: (command: string) => Promise<Response> | Response = () => reply(200, {}), vm = false) {
 	const sent: Sent[] = [];
 	const fetcher = (async (url: string, init: RequestInit) => {
 		const body = init.body ? JSON.parse(String(init.body)) : undefined;
@@ -27,7 +28,13 @@ function service(exec: (command: string) => Promise<Response> | Response = () =>
 		if (init.method === "DELETE") return reply(200, { deleted: true });
 		return reply(201, { id: "box1", status: "running" });
 	}) as typeof fetch;
-	const driver = new Agent37Driver({ apiKey: "key", template: "plain-template", fetcher, retryMs: 1 });
+	const driver = new Agent37Driver({
+		apiKey: "key",
+		template: "plain-template",
+		fetcher,
+		retryMs: 1,
+		...(!vm && { instanceType: "default" as const }),
+	});
 	return { sent, fetcher, driver };
 }
 
@@ -47,11 +54,47 @@ describe("Agent37Driver requests", () => {
 				network: { allow: ["github.com"] },
 				metadata: { app: "prefill" },
 				auto_sleep: true,
+				type: "default",
 				resources: { cpu: 2, memory: 4, disk: 12 },
 			},
 		});
 		expect(sent[1]?.url).toBe("https://sandbox.agent37.app/v1/instances/box1/exec");
 		expect(sent[1]?.headers).toMatchObject({ "x-agent37-key": "key" });
+	});
+
+	it("makes a VM by default and starts the Docker daemon in it as root", async () => {
+		const { driver, sent } = service(ok, true);
+		await driver.create({});
+
+		expect(sent[0]?.body).toMatchObject({ type: "vm" });
+		const asRoot = sent.filter((request) => request.body?.user === "root");
+		expect(asRoot).toHaveLength(1);
+		expect(String(asRoot[0]?.body?.command)).toContain("dockerd --group node --data-root /home/node/docker");
+		expect(String(asRoot[0]?.body?.command)).toContain("modprobe");
+		// Everything else runs as the sandbox's own user.
+		expect(sent.filter((request) => request.url.endsWith("/exec") && request.body?.user !== "root").length).toBeGreaterThan(0);
+	});
+
+	it("starts no daemon on the cheaper default type", async () => {
+		const sent: Sent[] = [];
+		const fetcher = (async (url: string, init: RequestInit) => {
+			const body = init.body ? JSON.parse(String(init.body)) : undefined;
+			sent.push({ method: init.method ?? "GET", url, headers: {}, body });
+			return url.endsWith("/exec") ? reply(200, { exit_code: 0, stdout: "", stderr: "", truncated: false }) : reply(201, { id: "box1" });
+		}) as typeof fetch;
+		const driver = new Agent37Driver({ apiKey: "key", template: "t", fetcher, instanceType: "default" });
+		await driver.create({});
+
+		expect(sent[0]?.body).toMatchObject({ type: "default" });
+		expect(sent.some((request) => request.body?.user === "root")).toBe(false);
+	});
+
+	it("still hands over a sandbox when the daemon cannot be started", async () => {
+		const { driver } = service((command) =>
+			command.includes("dockerd") ? reply(500, { error: { code: "boom", message: "no" } }) : ok(),
+			true,
+		);
+		await expect(driver.create({})).resolves.toBeDefined();
 	});
 
 	it("blocks everything, or nothing, when asked", async () => {

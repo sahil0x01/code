@@ -16,6 +16,8 @@ const schema = z.object({
 	// Template names, when not the ones the build script gives this code's Dockerfiles.
 	AGENT37_TEMPLATE: z.string().min(1).optional(),
 	AGENT37_BROWSER_TEMPLATE: z.string().min(1).optional(),
+	// "vm" can run Docker and costs 2.5 times "default"; see docs/agent37.md.
+	AGENT37_INSTANCE_TYPE: z.enum(["default", "vm", "performance"]).default("vm"),
 	DAYTONA_API_KEY: z.string().min(1).optional(),
 	DAYTONA_SNAPSHOT: z.string().min(1).default("prefill-sandbox"),
 	// "restricted" limits sandboxes to code hosts and package registries. The default for Docker.
