@@ -22,6 +22,7 @@ import {
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { env } from "@/env";
+import { testModelOf } from "@/lib/chat";
 import { allowModelCheck } from "@/lib/rate";
 import { db } from "@/server/db";
 import { decryptModelKey, encryptModelKey } from "@/server/secrets";
@@ -64,13 +65,6 @@ async function loadModels(
 	const models = await catalogModels(provider, names, fetch, baseUrl);
 	if (models.length === 0) return { ok: false, message: "None of the models on this key can work as an agent here." };
 	return { ok: true, models };
-}
-
-/** The model to test with: the one asked for, or else the cheapest known tool-caller. */
-function testModelOf(models: ConnectionModel[], wanted: string | null) {
-	if (wanted) return models.find((model) => model.id === wanted)?.id ?? wanted;
-	const cost = (model: ConnectionModel) => (model.tools === true ? 0 : 1e9) + (model.price?.input ?? 1e6);
-	return [...models].sort((a, b) => cost(a) - cost(b))[0]?.id ?? null;
 }
 
 const count = (models: ConnectionModel[]) => `${models.length} ${models.length === 1 ? "model" : "models"}`;

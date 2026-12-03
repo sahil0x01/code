@@ -1,6 +1,7 @@
 import { MAX_MESSAGE_LENGTH } from "@prefill/pulls/limits";
 import {
 	type ConnectionModel,
+	isFreeModel,
 	isOwnModelKey,
 	ownModelKey,
 	type ProviderId,
@@ -25,7 +26,14 @@ export type ModelSource = "credits" | "own";
  * One model from a user's saved keys, as the chat offers it. `group` is the key's name;
  * `choices` the thinking values the model takes, as it names them (empty hides the picker).
  */
-export type OwnModelOption = { key: string; label: string; group: string; choices: string[] };
+export type OwnModelOption = {
+	key: string;
+	label: string;
+	group: string;
+	choices: string[];
+	/** The catalog lists it at no charge; free models have their own caps. */
+	free: boolean;
+};
 
 /** Every model on the user's saved keys, grouped by key, in the order the keys were saved. */
 export function ownModelOptions(
@@ -37,11 +45,29 @@ export function ownModelOptions(
 			label: model.id,
 			group: connection.label,
 			choices: thinkingChoices(connection.provider, model.thinking),
+			free: isFreeModel(model),
 		})),
 	);
 }
 
-/** The model to start with: the last one used if it still fits the source chosen in Settings. */
+/** The keys to start a new chat on: paid models first, free ones last. */
+export function paidOwnKeys(models: OwnModelOption[]): string[] {
+	return [...models].sort((a, b) => Number(a.free) - Number(b.free)).map((model) => model.key);
+}
+
+/** The model to test a key with: the one asked for, else the cheapest known tool-caller, paid before free. */
+export function testModelOf(models: ConnectionModel[], wanted: string | null) {
+	if (wanted) return models.find((model) => model.id === wanted)?.id ?? wanted;
+	const cost = (model: ConnectionModel) =>
+		(isFreeModel(model) ? 1e12 : 0) + (model.tools === true ? 0 : 1e9) + (model.price?.input ?? 1e6);
+	return [...models].sort((a, b) => cost(a) - cost(b))[0]?.id ?? null;
+}
+
+/**
+ * The model to start with: the last one used if it still fits the source chosen in Settings,
+ * otherwise the first key in the given order. Callers pass `paidOwnKeys`, so a new chat starts
+ * on a paid model rather than a free one.
+ */
 export function startingModel(source: ModelSource, ownKeys: string[], last?: string): ModelId {
 	const fits = (model: string) =>
 		source === "own" ? isOwnModelKey(model) && ownKeys.includes(model) : !isOwnModelKey(model) && isModelId(model);

@@ -1,5 +1,6 @@
+import type { ConnectionModel, ModelPrice } from "@prefill/models/providers";
 import { describe, expect, it } from "vitest";
-import { startingModel } from "./chat";
+import { ownModelOptions, paidOwnKeys, startingModel, testModelOf } from "./chat";
 import { formatTokens } from "./format";
 import { durationSince, relativeTime } from "./time";
 
@@ -44,6 +45,46 @@ describe("relativeTime", () => {
 
 	it("uses a date after a month", () => {
 		expect(relativeTime(new Date(now - 40 * 86_400_000), now)).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+	});
+});
+
+describe("own model choices", () => {
+	const price = (input: number): ModelPrice => ({ input, output: input * 4, cacheRead: input / 10, cacheWrite: input });
+	const model = (id: string, cost: ModelPrice | null, tools = true): ConnectionModel => ({
+		id,
+		tools,
+		thinking: null,
+		contextTokens: 1_000_000,
+		maxOutputTokens: 10_000,
+		price: cost,
+		inputs: ["text"],
+	});
+	const free = model("beam-contributor", price(0));
+	const paid = model("deepseek-v4.1-flash", price(0.15));
+	const unknown = model("mystery", null);
+	const options = ownModelOptions([
+		{ id: "conn", label: "opencode-api", provider: "openai-compatible", models: [free, paid, unknown] },
+	]);
+
+	it("marks free models and puts paid ones first", () => {
+		expect(options.map((option) => [option.label, option.free])).toEqual([
+			["beam-contributor", true],
+			["deepseek-v4.1-flash", false],
+			["mystery", false],
+		]);
+		expect(paidOwnKeys(options)).toEqual([
+			"own:conn:deepseek-v4.1-flash",
+			"own:conn:mystery",
+			"own:conn:beam-contributor",
+		]);
+		expect(startingModel("own", paidOwnKeys(options))).toBe("own:conn:deepseek-v4.1-flash");
+	});
+
+	it("tests the key on a paid model, falling back to free only when there is no other", () => {
+		expect(testModelOf([free, paid], null)).toBe("deepseek-v4.1-flash");
+		expect(testModelOf([free, unknown], null)).toBe("mystery");
+		expect(testModelOf([free], null)).toBe("beam-contributor");
+		expect(testModelOf([free, paid], "beam-contributor")).toBe("beam-contributor");
 	});
 });
 

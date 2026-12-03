@@ -88,6 +88,10 @@ export type ConnectionModel = {
 	inputs: string[] | null;
 };
 
+/** A model the catalog lists at no charge. A price it does not list is unknown, not free. */
+export const isFreeModel = (model: Pick<ConnectionModel, "price">) =>
+	model.price !== null && model.price.input === 0 && model.price.output === 0;
+
 // Listed by providers next to chat models, but they cannot run an agent.
 const NOT_CHAT = /embed|rerank|transcri|whisper|tts|speech|voice|moderation|decision|image|video|audio|realtime|live/i;
 

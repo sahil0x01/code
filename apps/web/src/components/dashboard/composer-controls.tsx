@@ -44,7 +44,11 @@ export function ModelPicker({
 		...(removed ? [{ value, label: "Removed model" }] : []),
 		...(source === "credits"
 			? MODELS.map((model) => ({ value: model.id, label: model.label, group: "Prefill credits" }))
-			: own.map((option) => ({ value: option.key, label: option.label, group: option.group }))),
+			: own.map((option) => ({
+					value: option.key,
+					label: option.free ? `${option.label} (free)` : option.label,
+					group: option.group,
+				}))),
 	];
 	return (
 		<Picker

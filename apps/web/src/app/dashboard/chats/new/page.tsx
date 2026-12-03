@@ -1,5 +1,5 @@
 import { getModelSource, listConnections, listProjects } from "@prefill/db";
-import { ownModelOptions, startingModel } from "@/lib/chat";
+import { ownModelOptions, paidOwnKeys, startingModel } from "@/lib/chat";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { db } from "@/server/db";
@@ -52,7 +52,7 @@ export default async function NewChatPage({
 			<Composer
 				ownModels={ownModels}
 				source={source}
-				initialModel={startingModel(source, ownModels.map((model) => model.key))}
+				initialModel={startingModel(source, paidOwnKeys(ownModels))}
 				projects={projects.map((project) => ({
 					id: project.id,
 					fullName: project.fullName,

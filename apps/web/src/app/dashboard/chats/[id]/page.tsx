@@ -28,7 +28,7 @@ import { PullBar } from "@/components/dashboard/pull-bar";
 import { RunPanel } from "@/components/dashboard/run-panel";
 import { SkillSuggestions } from "@/components/dashboard/skill-suggestions";
 import { Disclosure } from "@/components/ui/disclosure";
-import { DEFAULT_REASONING, ownModelOptions, startingModel } from "@/lib/chat";
+import { DEFAULT_REASONING, ownModelOptions, paidOwnKeys, startingModel } from "@/lib/chat";
 import { formatCost } from "@/lib/format";
 import { db } from "@/server/db";
 import { recordingStore } from "@/server/recordings";
@@ -203,7 +203,7 @@ export default async function ChatPage({
 	const ownModels = ownModelOptions(connections);
 	const defaultModel = startingModel(
 		source,
-		ownModels.map((model) => model.key),
+		paidOwnKeys(ownModels),
 		runs.at(-1)?.model,
 	);
 	const defaultReasoning = runs.at(-1)?.reasoning ?? DEFAULT_REASONING;
