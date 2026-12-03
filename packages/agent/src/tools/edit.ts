@@ -6,6 +6,7 @@ import { type Diagnose, noDiagnostics } from "./diagnostics";
 import { createFileLock, type FileLock } from "./file-lock";
 import type { FileState } from "./file-state";
 import { pluralize, probePath } from "../shell";
+import { locateLoosely, nearestLines, reindent } from "./fuzzy";
 
 const CONTEXT_LINES = 3;
 
@@ -19,9 +20,25 @@ export function replaceIn(text: string, path: string, edit: Replacement, label =
 	}
 	const count = text.split(oldString).length - 1;
 	if (count === 0) {
+		// Wrong indentation or typographic quotes: use the one place that matches loosely.
+		const loose = replaceAll ? undefined : locateLoosely(text, oldString);
+		if (loose) {
+			const span = text.slice(loose.start, loose.end);
+			const replacement = reindent(span, oldString, newString);
+			return {
+				updated: text.slice(0, loose.start) + replacement + text.slice(loose.end),
+				at: loose.start,
+				count: 1,
+				loose: loose.how,
+			};
+		}
+		const near = nearestLines(text, oldString);
 		throw new ToolError(
 			`${label}oldString was not found in ${path}. It must match exactly, including ` +
-				"whitespace and indentation. Use the read tool to see the current content.",
+				"whitespace and indentation. " +
+				(near
+					? `The nearest lines in the file are:\n${near}\nCopy from these, or read the file again.`
+					: "Use the read tool to see the current content."),
 		);
 	}
 	if (count > 1 && !replaceAll) {
@@ -35,7 +52,7 @@ export function replaceIn(text: string, path: string, edit: Replacement, label =
 	const updated = replaceAll
 		? text.split(oldString).join(newString)
 		: text.slice(0, at) + newString + text.slice(at + oldString.length);
-	return { updated, at, count: replaceAll ? count : 1 };
+	return { updated, at, count: replaceAll ? count : 1, loose: undefined as string | undefined };
 }
 
 function snippetAround(updated: string, at: number, changed: string) {
@@ -94,12 +111,13 @@ export function editTool(
 					throw new ToolError("oldString and newString are identical, so nothing would change.");
 				}
 				const text = await loadFile(sandbox, path, state);
-				const { updated, at, count } = replaceIn(text, path, { oldString, newString, replaceAll });
+				const { updated, at, count, loose } = replaceIn(text, path, { oldString, newString, replaceAll });
 				await sandbox.writeFile(path, updated);
 				state?.saw(path, updated);
 
 				const note = await diagnose(path);
-				return `Edited ${path}: replaced ${pluralize(count, "occurrence")}.\n${snippetAround(updated, at, newString)}${note}`;
+				const how = loose ? ` (matched ${loose}; check the result below)` : "";
+				return `Edited ${path}: replaced ${pluralize(count, "occurrence")}${how}.\n${snippetAround(updated, at, newString)}${note}`;
 			}),
 	});
 }
@@ -134,18 +152,20 @@ export function multiEditTool(
 				let total = 0;
 				let lastAt = 0;
 				let lastNew = "";
+				let looseHow: string | undefined;
 				for (const [index, edit] of edits.entries()) {
 					const done = replaceIn(text, path, edit, `Edit ${index + 1} of ${edits.length}: `);
 					text = done.updated;
 					total += done.count;
 					lastAt = done.at;
 					lastNew = edit.newString;
+					looseHow ??= done.loose;
 				}
 				await sandbox.writeFile(path, text);
 				state?.saw(path, text);
 
 				const note = await diagnose(path);
-				return `Edited ${path}: ${pluralize(edits.length, "edit")}, ${pluralize(total, "occurrence")} replaced. Last change:\n${snippetAround(text, lastAt, lastNew)}${note}`;
+				return `Edited ${path}: ${pluralize(edits.length, "edit")}, ${pluralize(total, "occurrence")} replaced${looseHow ? ` (one matched ${looseHow})` : ""}. Last change:\n${snippetAround(text, lastAt, lastNew)}${note}`;
 			}),
 	});
 }

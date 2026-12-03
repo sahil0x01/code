@@ -22,7 +22,17 @@ import {
 	trimmed,
 } from "./compact";
 import { ToolError } from "./errors";
-import { announcedWithoutActing, checkState, NUDGES, needsReview, notesStale, planStale, repeatedFailure } from "./guards";
+import {
+	announcedWithoutActing,
+	checkState,
+	NUDGES,
+	needsReview,
+	notesStale,
+	planStale,
+	repeatedFailure,
+	SHELL_WRITE_NUDGE_AT,
+	shellWrites,
+} from "./guards";
 import { readWithGuidance } from "./guidance";
 import { SYSTEM_PROMPT } from "./prompt";
 import { taskTool } from "./task";
@@ -210,6 +220,7 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 	let finishNudges = 0;
 	let announcedNudges = 0;
 	let stuckNudges = 0;
+	let shellNudges = 0;
 	const nudged = new Set<string>();
 
 	const threshold = compactionThreshold(options.contextTokens);
@@ -315,6 +326,16 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 				announcedNudges++;
 				void steering.steer(NUDGES.announced);
 				return;
+			}
+			// Files written by hand through the shell skip the checks the write and edit tools make.
+			// Only said while the model carries on anyway, so it never lengthens a finished run.
+			const nextAt = SHELL_WRITE_NUDGE_AT[shellNudges];
+			if (!options.readOnly && step.finishReason === "tool-calls" && nextAt !== undefined && !overBudget()) {
+				const written = shellWrites(steps);
+				if (written >= nextAt) {
+					shellNudges++;
+					void steering.steer(NUDGES.shell(written));
+				}
 			}
 			// The model is about to finish. If its last changes were never checked, say so once
 			// or twice: a message that arrives now makes the agent carry on.

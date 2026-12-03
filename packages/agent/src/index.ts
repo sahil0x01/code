@@ -29,6 +29,8 @@ export {
 } from "./web";
 export { WEB_TOOLS, type WebSource, webSources } from "./web-format";
 export { readProjectRules } from "./rules";
+export { analyseRun, errorKind, renderReport, verbsOf, type RunMetrics, type TraceStep } from "./analyse";
+export { describeWorkspace, renderOrientation } from "./orientation";
 export { renderTodos, type Todo } from "./tools";
 export {
 	createPlatformModel,
