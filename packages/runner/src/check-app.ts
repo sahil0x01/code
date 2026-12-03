@@ -80,7 +80,7 @@ export function checkAppTool(sandbox: Sandbox, app: AppUnderTest, options: { ima
 			const skipped = run.ok ? parseResult(run.text, "") : run.skipped;
 			if (skipped.status !== "skipped") throw new ToolError("The app check returned no result.");
 			const hint =
-				skipped.reason === "port_in_use" ? " Stop the server you started on that port, then try again." : "";
+				skipped.reason === "port_in_use" ? " Another server holds that port and no other port could be used." : "";
 			throw new ToolError(`${skipped.message}${hint}${skipped.detail ? `\n${skipped.detail}` : ""}`);
 		},
 	});

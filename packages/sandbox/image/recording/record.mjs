@@ -2,11 +2,14 @@
 // record a video and screenshots or (mode "check") to report what the page shows and any
 // errors. Mode "page" records a prepared HTML page, with no app.
 import { spawn } from "node:child_process";
+import { createServer } from "node:net";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
 const spec = JSON.parse(await readFile(process.argv[2], "utf8"));
-const baseURL = `http://localhost:${spec.port}`;
+// Moves to another port when the asked-for one is taken, so another project or chat is left alone.
+let port = spec.port;
+let baseURL = `http://localhost:${port}`;
 const video = `${spec.outDir}/video.webm`;
 const SIZE = { width: 1280, height: 720 };
 const checking = spec.mode === "check";
@@ -26,6 +29,10 @@ function stopApp() {
 		process.kill(-app.pid, "SIGKILL");
 	} catch {}
 }
+
+// Whatever ends this process, the app started for it goes too, so no port is left open.
+process.on("exit", stopApp);
+for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(signal, () => process.exit(1));
 
 async function finish(result) {
 	stopApp();
@@ -70,13 +77,31 @@ if (spec.script) {
 	}
 }
 
+// A free port chosen by the system. Nothing is stopped to make room.
+const freePort = () =>
+	new Promise((resolve, reject) => {
+		const probe = createServer();
+		probe.once("error", reject);
+		probe.listen(0, () => {
+			const { port: free } = probe.address();
+			probe.close(() => resolve(free));
+		});
+	});
+
 async function startApp() {
-	// Something already listening would be recorded in place of this change.
-	if (await answers()) await skip("port_in_use");
+	// Something already listening would be recorded in place of this change, and it may belong
+	// to another project or chat, so it is left running and this app goes elsewhere.
+	if (await answers()) {
+		port = await freePort();
+		baseURL = `http://localhost:${port}`;
+		if (await answers()) await skip("port_in_use");
+	}
 
 	let exited = false;
 	app = spawn("sh", ["-c", spec.startCommand], {
 		cwd: spec.workdir,
+		// Most dev servers follow PORT.
+		env: { ...process.env, PORT: String(port) },
 		detached: true,
 		stdio: ["ignore", "pipe", "pipe"],
 	});
