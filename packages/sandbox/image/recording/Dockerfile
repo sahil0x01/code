@@ -52,21 +52,25 @@ RUN python3 -m venv /opt/pytools \
     && npm install -g --no-audit --no-fund bun \
     && rm -rf /root/.npm
 
-# Rust is installed for the user the sandbox runs as, so its toolchain is found without settings.
-# Gems go to the user's folder, because the system one is not writable.
-RUN su node -s /bin/sh -c 'curl --proto "=https" --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal -c rustfmt -c clippy --no-modify-path' \
-    && for tool in cargo rustc rustup rustfmt cargo-clippy; do ln -s "/home/node/.cargo/bin/$tool" "/usr/local/bin/$tool"; done \
-    && mkdir -p /home/node/.bundle \
-    && printf 'BUNDLE_PATH: "/home/node/.bundle/gems"\n' > /home/node/.bundle/config \
-    && printf 'gem: --user-install\n' > /home/node/.gemrc \
-    && chown -R node:node /home/node
+# Rust and Ruby gems live outside /home/node, because a VM mounts its own disk over that folder and the
+# image's copy would vanish. The variables reach every command; the user may write to both folders.
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    GEM_HOME=/usr/local/bundle \
+    BUNDLE_PATH=/usr/local/bundle \
+    PATH=/usr/local/bundle/bin:/usr/local/cargo/bin:$PATH
+RUN curl --proto "=https" --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal -c rustfmt -c clippy --no-modify-path \
+    && for tool in cargo rustc rustup rustfmt cargo-clippy; do ln -s "/usr/local/cargo/bin/$tool" "/usr/local/bin/$tool"; done \
+    && mkdir -p /usr/local/bundle \
+    && chown -R node:node /usr/local/rustup /usr/local/cargo /usr/local/bundle
+
 # Docker Engine with Compose, for the sandbox types that can run a daemon (Agent37 "vm"). Nothing starts it
 # here: the driver does, as root, with its data on the user's disk. Without a daemon the client is harmless.
 RUN install -m 0755 -d /etc/apt/keyrings \
     && curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc \
     && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian bookworm stable" > /etc/apt/sources.list.d/docker.list \
     && apt-get update \
-    && apt-get install -y --no-install-recommends docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin iptables pigz \
+    && apt-get install -y --no-install-recommends docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin iptables pigz kmod \
     && rm -rf /var/lib/apt/lists/* \
     && usermod -aG docker node
 # --- end toolchains ---

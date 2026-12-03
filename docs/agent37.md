@@ -43,8 +43,21 @@ AGENT37_API_KEY=sk_live_... pnpm --filter @prefill/sandbox agent37:templates
 4. Stop ends a long command, and the sandbox disappears from the Agent37 dashboard.
 5. The speed of a real build compared with Docker, and the charge compared with the saved cost.
 6. Whether the sandbox list is paginated: the cleanup reads only the first answer.
-7. **VM runs (not tried against the service yet; the image was tested locally with a privileged container):**
-   a VM is created from our template with `"type": "vm"`; the exec call accepts `"user": "root"`;
-   `dockerd` starts and `docker info` answers within a minute; Postgres, Redis and a Compose file pull and run
-   through the restricted network (if a pull is refused, a registry host is missing from the list); the time to
-   create a VM; the charge compared with the figure in `apps/worker/src/deps.ts`.
+7. **VM runs, tried on the real service 2026-12-03** (one VM at a time, deleted after each test; nothing left in the
+   account): a template built from our Dockerfile runs as `"type": "vm"`; creating one took 63 to 70 s; exec accepts
+   `"user": "root"`; the kernel is `7.0.0-38-generic` and is shared with `agent37-ubuntu`. Three things were
+   needed before Docker worked, all now in the code:
+   - The kernel is modular. Agent37 places the modules in the image (`/lib/modules/<version>` is a link into
+     `/.agent37/modules`) but nothing loads them, so `iptables` said "Protocol not supported" and the default
+     bridge could not be made. The images carry `kmod`, and the driver runs `modprobe` for the modules Docker needs
+     before starting `dockerd`. With them it is up in 2 s.
+   - Exec starts commands as uid 1000 without the user's other groups, so the `docker` group does not help. The daemon
+     is started with `--group node`.
+   - `/home/node` is a separate disk mounted over the image's, so anything the image keeps there is gone. Rust and
+     the gem folder now live in `/usr/local`, found through `RUSTUP_HOME`, `CARGO_HOME`, `GEM_HOME` and
+     `BUNDLE_PATH` (image `ENV` values do reach exec).
+   With the restricted network and our registry list: `hello-world`, Postgres 17 and Redis 7 ran with published
+   ports, a Compose file with `--wait` started nginx (HTTP 200 on localhost), `mcr.microsoft.com` was refused
+   when it was not on the list, and `cargo run`, `bundle`, Go, Java, .NET, Ruby and PHP worked as `node`. Docker
+   Hub also needs `production.cloudfront.docker.com`, now in the list. Still unchecked: the charge compared with
+   the figure in `apps/worker/src/deps.ts`, the browser (recording) template as a VM, and a full agent run.

@@ -59,10 +59,16 @@ export type Agent37InstanceType = "default" | "vm" | "performance";
 const DOCKER_DATA = "/home/node/docker";
 // Starts the daemon in the background and waits for it. Images made before Docker was added have
 // no daemon, and then nothing is started.
+// The VM's kernel is modular and Agent37 puts its modules in the image, but nothing loads them: bridge
+// networking and iptables fail until they are. The socket belongs to the group node, since the exec
+// call starts commands without the user's other groups.
+const DOCKER_MODULES =
+	"overlay bridge br_netfilter veth nf_tables nft_compat nft_chain_nat nf_nat nf_conntrack xt_conntrack xt_MASQUERADE xt_addrtype xt_nat xt_mark ip_tables iptable_nat";
 const START_DOCKER = [
 	`command -v dockerd >/dev/null 2>&1 || exit 0`,
+	`if command -v modprobe >/dev/null 2>&1; then for m in ${DOCKER_MODULES}; do modprobe "$m" 2>/dev/null; done; fi`,
 	`mkdir -p ${DOCKER_DATA} && chown node:node ${DOCKER_DATA}`,
-	`(setsid dockerd --data-root ${DOCKER_DATA} >/var/log/dockerd.log 2>&1 </dev/null &)`,
+	`(setsid dockerd --group node --data-root ${DOCKER_DATA} >/var/log/dockerd.log 2>&1 </dev/null &)`,
 	`for i in $(seq 1 60); do docker info >/dev/null 2>&1 && exit 0; sleep 1; done`,
 	`exit 0`,
 ].join("\n");

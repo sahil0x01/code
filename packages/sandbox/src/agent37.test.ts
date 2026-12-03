@@ -69,7 +69,8 @@ describe("Agent37Driver requests", () => {
 		expect(sent[0]?.body).toMatchObject({ type: "vm" });
 		const asRoot = sent.filter((request) => request.body?.user === "root");
 		expect(asRoot).toHaveLength(1);
-		expect(String(asRoot[0]?.body?.command)).toContain("dockerd --data-root /home/node/docker");
+		expect(String(asRoot[0]?.body?.command)).toContain("dockerd --group node --data-root /home/node/docker");
+		expect(String(asRoot[0]?.body?.command)).toContain("modprobe");
 		// Everything else runs as the sandbox's own user.
 		expect(sent.filter((request) => request.url.endsWith("/exec") && request.body?.user !== "root").length).toBeGreaterThan(0);
 	});
