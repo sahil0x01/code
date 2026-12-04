@@ -2,6 +2,7 @@ import type { Sandbox } from "@prefill/sandbox";
 import { generateText, isStepCount, type LanguageModel, tool, type ToolSet } from "ai";
 import { z } from "zod";
 import type { AgentStep, RunAgentOptions } from "./agent";
+import { DESIGN_HELPER_ROLE } from "./design";
 import { ToolError } from "./errors";
 import { readWithGuidance } from "./guidance";
 import { headAndTail, shellQuote } from "./shell";
@@ -22,6 +23,7 @@ const ROLES = {
 	review:
 		"Review the changes below for bugs, missed cases, broken callers and anything that does not do what was asked. Read the surrounding code before judging. Report only real problems, most serious first, each with file, line and a fix. If there are none, say so. Do not report style preferences.",
 	plan: "Work out how to make the change. Report the files to touch, the steps in order, the risks and how to check it.",
+	design: DESIGN_HELPER_ROLE,
 } as const;
 
 export type TaskKind = keyof typeof ROLES;
@@ -56,12 +58,13 @@ export function taskTool(options: TaskOptions) {
 		description:
 			"Hand a self-contained job to a helper that has its own context and can only read the code. " +
 			"Use `search` to find things across many files, `research` to understand code or a dependency, " +
-			"`plan` before a large change, and `review` to check your changes before you finish (the diff " +
-			"is given to it). The helper has not seen this conversation, so the prompt must say everything " +
-			"it needs. Only its final report comes back. Do small lookups yourself. Several helpers called in " +
-			"one reply run at the same time, so send independent jobs together.",
+			"`plan` before a large change, `design` before building or substantially changing a user-facing " +
+			"screen, and `review` to check your changes before you finish (the diff is given to it). The " +
+			"helper has not seen this conversation, so the prompt must say everything it needs. Only its final " +
+			"report comes back. Do small lookups yourself. Several helpers called in one reply run at the same " +
+			"time, so send independent jobs together.",
 		inputSchema: z.object({
-			kind: z.enum(["search", "research", "review", "plan"]),
+			kind: z.enum(["search", "research", "review", "plan", "design"]),
 			prompt: z
 				.string()
 				.min(1)

@@ -39,7 +39,6 @@ const setupSchema = z.object({
 	appPort: port,
 	// A checkbox is only sent when it is ticked.
 	webAccess: z.boolean(),
-	autoAddSkills: z.boolean(),
 });
 
 export async function saveSetup(
@@ -55,7 +54,6 @@ export async function saveSetup(
 		startCommand: formData.get("startCommand") ?? "",
 		appPort: formData.get("appPort") ?? "",
 		webAccess: formData.get("webAccess") === "on",
-		autoAddSkills: formData.get("autoAddSkills") === "on",
 	});
 	if (!input.success) {
 		return {
@@ -78,7 +76,6 @@ export async function saveSetup(
 			startCommand: input.data.startCommand,
 			appPort: input.data.appPort,
 			webAccess: input.data.webAccess,
-			autoAddSkills: input.data.autoAddSkills,
 		});
 		revalidatePath(`/dashboard/projects/${project.id}`);
 	} catch (error) {

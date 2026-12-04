@@ -382,7 +382,6 @@ export type RunContext = {
 		installationId: number | null;
 		installCommand: string | null;
 		webAccess: boolean;
-		autoAddSkills: boolean;
 		testCommand: string | null;
 		startCommand: string | null;
 		appPort: number | null;
@@ -447,7 +446,6 @@ export async function loadRunContext(db: Db, runId: string): Promise<RunContext 
 				installationId: project.installationId,
 				installCommand: project.installCommand,
 				webAccess: project.webAccess,
-				autoAddSkills: project.autoAddSkills,
 				testCommand: project.testCommand,
 				startCommand: project.startCommand,
 				appPort: project.appPort,

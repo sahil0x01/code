@@ -13,6 +13,12 @@ describe("system prompt", () => {
 		expect(SYSTEM_PROMPT).toContain("except what a new project needs");
 	});
 
+	it("asks for a design pass before building a user-facing screen", () => {
+		expect(SYSTEM_PROMPT).toContain("# Design");
+		expect(SYSTEM_PROMPT).toContain("kind design");
+		expect(SYSTEM_PROMPT).toContain("DESIGN.md");
+	});
+
 	it("keeps the section before the care rules", () => {
 		expect(SYSTEM_PROMPT.indexOf("# Starting a new project")).toBeLessThan(SYSTEM_PROMPT.indexOf("# Care"));
 	});

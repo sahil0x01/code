@@ -91,7 +91,7 @@ export function SkillSuggestions({
 }) {
 	if (suggestions.length === 0) return null;
 	return (
-		<ul aria-label="Suggested skills" className="flex min-w-0 flex-col gap-1.5">
+		<ul aria-label="Skills" className="flex min-w-0 flex-col gap-1.5">
 			{suggestions.map((suggestion) => (
 				<SuggestionCard
 					key={`${suggestion.repo}/${suggestion.path}`}

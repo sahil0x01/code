@@ -180,6 +180,21 @@ describe("task", () => {
 		expect(result.usage.inputTokens).toBe(400);
 	});
 
+	it("asks a design helper for a brief before building a screen", async () => {
+		const model = new MockLanguageModelV4({
+			doGenerate: [
+				toolCalls({ name: "task", input: { kind: "design", prompt: "Design a dashboard for a notes app." } }),
+				answer("## Direction\nA quiet grid of note cards."),
+				answer("Built it."),
+			],
+		});
+		const result = await runAgent({ model, sandbox: fake().sandbox, messages: ask });
+
+		expect(sent(model, 1)).toContain("design lead");
+		expect(sent(model, 1)).toContain("DESIGN.md");
+		expect(String(result.steps[0]?.toolResults[0]?.output)).toContain("A quiet grid");
+	});
+
 	it("counts the helper against the run's token limit", async () => {
 		const model = new MockLanguageModelV4({ doGenerate: [review, answer("REPORT", usage(5_000)), answer("never")] });
 		const result = await runAgent({

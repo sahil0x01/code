@@ -213,8 +213,6 @@ export const project = pgTable(
 		appPort: integer("app_port"),
 		// Whether the agent may search the web and read pages while working on this project.
 		webAccess: boolean("web_access").notNull().default(true),
-		// Whether the agent may add skills to the project itself, instead of only suggesting them.
-		autoAddSkills: boolean("auto_add_skills").notNull().default(false),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

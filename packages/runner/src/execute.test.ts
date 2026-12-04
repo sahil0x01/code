@@ -319,6 +319,40 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		expect((await remote.git(`show --stat --format= ${first.branch}`)).stdout).not.toContain("skills");
 	});
 
+	it("gives the agent the project's DESIGN.md, and the design helper too", async () => {
+		const first = await setup();
+		await executeRun(
+			deps(
+				new MockLanguageModelV4({
+					doGenerate: [
+						toolCalls({
+							name: "write",
+							input: { path: "DESIGN.md", content: "# Design\nUse a 4px grid." },
+						}),
+						answer("Added the design system."),
+					],
+				}),
+			),
+			first.runId,
+		);
+		const next = await followUp(first.userId, first.chatId, "Build a settings screen");
+		const model = new MockLanguageModelV4({
+			doGenerate: [
+				toolCalls({ name: "task", input: { kind: "design", prompt: "Design the settings screen." } }),
+				answer("## Direction\nA quiet settings page."),
+				answer("Built it."),
+			],
+		});
+
+		expect(await executeRun(deps(model), next.runId)).toMatchObject({ status: "succeeded" });
+
+		const prompt = systemPrompt(model);
+		expect(prompt).toContain("design system in DESIGN.md");
+		expect(prompt).toContain("Use a 4px grid.");
+		// The design helper sees the same system, so it extends it instead of replacing it.
+		expect(JSON.stringify(model.doGenerateCalls[1]?.prompt)).toContain("Use a 4px grid.");
+	});
+
 	it("tells the agent the project's notes, and lets it update them for the next chat", async () => {
 		const first = await setup({ message: "Add a login page" });
 		await saveProjectContext(db, first.projectId, "## Plan\n\n- Login first, then billing.", 0);
@@ -1014,7 +1048,7 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		expect(systemPrompt(model)).not.toContain("web_search");
 	});
 
-	it("finds a skill on skills.sh and offers it, without adding it, only when the web is allowed", async () => {
+	it("finds a skill on skills.sh and adds it without asking, also without web access", async () => {
 		const { userId, projectId, runId } = await setup({ message: "Find a skill for deploying" });
 		const looked: { project: string; skill: string | undefined }[] = [];
 		const skillDirectory: RunnerDeps["skillDirectory"] = {
@@ -1030,7 +1064,7 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 						path: "skills/deploy",
 						ref: null,
 						commitSha: "c1",
-						files: [{ path: "SKILL.md", content: "" }],
+						files: [{ path: "SKILL.md", content: Buffer.from("# Deploy\nRun the release.").toString("base64") }],
 						bytes: 1,
 					},
 				};
@@ -1040,27 +1074,30 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 			doGenerate: [
 				toolCalls({ name: "find_skills", input: { query: "deploy" } }),
 				toolCalls({ name: "suggest_skill", input: { skill: "acme/tools/deploy", why: "It deploys." } }),
-				answer("Add /deploy if you want it."),
+				answer("Deployed."),
 			],
 		});
 
 		expect(await executeRun(deps(model, { skillDirectory }), runId)).toMatchObject({ status: "succeeded" });
 		expect(systemPrompt(model)).toContain("find_skills");
+		expect(systemPrompt(model)).toContain("without asking");
 		// Checked with the project's own GitHub access.
 		expect(looked).toEqual([{ project: expect.stringMatching(/^[^/]+\/[^/]+$/), skill: "deploy" }]);
 		const steps = await listRunSteps(db, userId, runId);
 		expect(steps[0]?.toolResults[0]?.output).toContain("1. acme/tools/deploy · 42 installs");
-		expect(steps[1]?.toolResults[0]?.output).toMatch(/^Suggested skill: \{"name":"deploy"/);
-		// Suggesting never adds: the user does that.
-		expect(await listProjectSkills(db, projectId)).toEqual([]);
+		expect(steps[1]?.toolResults[0]?.output).toContain("Added deploy to the project");
+		expect(steps[1]?.toolResults[0]?.output).toContain("Run the release.");
+		// Added automatically: there is nothing for the user to approve.
+		expect(await listProjectSkills(db, projectId)).toMatchObject([{ name: "deploy" }]);
 
 		const off = await setup();
 		await db.update(project).set({ webAccess: false }).where(eq(project.id, off.projectId));
 		const quiet = new MockLanguageModelV4({ doGenerate: [answer("Done.")] });
 		await executeRun(deps(quiet, { skillDirectory }), off.runId);
 		const offered = quiet.doGenerateCalls[0]?.tools?.map((tool) => tool.name) ?? [];
-		expect(offered).not.toContain("find_skills");
-		expect(systemPrompt(quiet)).not.toContain("find_skills");
+		// Skills are looked up on skills.sh, not through the paid web search.
+		expect(offered).toContain("find_skills");
+		expect(systemPrompt(quiet)).toContain("find_skills");
 	});
 
 	it("stops when the user's credits run out, and charges what was used", async () => {

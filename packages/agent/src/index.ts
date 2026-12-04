@@ -10,12 +10,13 @@ export {
 } from "./agent";
 export { compactionThreshold } from "./compact";
 export { experimental_createSteering as createSteering, type Experimental_Steering as Steering, type Experimental_SteeringOutcome as SteeringOutcome } from "ai";
+export { DESIGN_FILE, DESIGN_HELPER_ROLE, readProjectDesign } from "./design";
 export { ToolError } from "./errors";
 export { foldersAbove } from "./guidance";
 export { imageShelf } from "./image-shelf";
 export { ADDED_SKILLS_DIR, readSkills, type Skill, skillInstructions, writeAddedSkills } from "./skills";
 export { withFallback } from "./fallback";
-export { MAX_SUGGESTIONS, type SkillDirectory, skillTools, type SkillToolsOptions } from "./tools/skills";
+export { MAX_AUTO_ADDED, type SkillDirectory, skillTools, type SkillToolsOptions } from "./tools/skills";
 export { webTools, type WebToolsOptions } from "./tools/web";
 export { CONTEXT_SECTION_NAMES, contextTools, type ContextToolsOptions, UPDATE_CONTEXT } from "./tools/context";
 export {

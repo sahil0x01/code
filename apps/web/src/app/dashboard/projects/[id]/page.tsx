@@ -98,7 +98,6 @@ export default async function ProjectPage({
 						appPort: project.appPort?.toString() ?? "",
 					})}
 					webAccess={project.webAccess}
-					autoAddSkills={project.autoAddSkills}
 					suggested={suggestion !== null}
 				/>
 			</section>
@@ -124,14 +123,15 @@ export default async function ProjectPage({
 			<section className="flex flex-col gap-3">
 				<h2 className="font-semibold">Skills</h2>
 				<p className="max-w-xl text-sm text-muted">
-					Add skills from{" "}
+					The agent looks for skills on{" "}
 					<a href="https://skills.sh" target="_blank" rel="noreferrer" className="underline">
 						skills.sh
 					</a>{" "}
-					or any GitHub repository. Every run on this project can use them, next to the
-					repository&apos;s own skills, and you can call one with /name. A copy is saved, so
-					it only changes when you update it. Skills are instructions the agent follows, so
-					add only ones you trust.
+					by itself when a task would benefit from one, and adds it to this project without
+					asking. Every run can use them next to the repository&apos;s own skills, and you can
+					call one with /name. A copy is saved, so it only changes when it is updated. Skills
+					are written by strangers, so review the list and remove anything you do not want the
+					agent to follow.
 				</p>
 				<SkillsSection projectId={project.id} skills={skills} />
 			</section>

@@ -12,7 +12,6 @@ type Props = {
 	startCommand: string;
 	appPort: string;
 	webAccess: boolean;
-	autoAddSkills: boolean;
 	/** The fields were filled from the repository and are not saved yet. */
 	suggested?: boolean;
 };
@@ -26,7 +25,6 @@ export function SetupForm({
 	startCommand,
 	appPort,
 	webAccess,
-	autoAddSkills,
 	suggested,
 }: Props) {
 	const [state, formAction, pending] = useActionState(saveSetup, initialState);
@@ -113,16 +111,6 @@ export function SetupForm({
 			<p className="text-sm text-muted">
 				Each search or page costs credits, also on your own model. Searches go to Parallel, our
 				search provider. This does not change what commands in the sandbox can reach.
-			</p>
-
-			<label className="flex items-center gap-2 text-sm">
-				<input key={String(autoAddSkills)} type="checkbox" name="autoAddSkills" defaultChecked={autoAddSkills} />
-				Let the agent add skills to this project by itself
-			</label>
-			<p className="text-sm text-muted">
-				Off by default: the agent suggests a skill and you press Add. When on, it adds the skill it
-				picks from skills.sh and uses it straight away. Skills are written by strangers, so turn this
-				on only if you are fine with that. It needs web access above.
 			</p>
 
 			<div className="flex items-center gap-3">

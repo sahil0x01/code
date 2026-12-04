@@ -29,7 +29,7 @@ const verbs: Record<string, [done: string, doing: string]> = {
 	web_search: ["Searched the web", "Searching the web"],
 	fetch_url: ["Read the page", "Reading a page"],
 	find_skills: ["Looked on skills.sh for", "Looking for skills"],
-	suggest_skill: ["Suggested the skill", "Checking a skill"],
+	suggest_skill: ["Added the skill", "Adding a skill"],
 };
 
 const mark = { working: "blink bg-blue", failed: "bg-red", done: "bg-subtle" } as const;
@@ -160,7 +160,7 @@ const categories: [label: (n: number) => string, names: string[]][] = [
 	[(n) => (n === 1 ? "checked the app" : `checked the app ${n} times`), ["check_app"]],
 	[(n) => `searched the web${n > 1 ? ` ${n} times` : ""}`, ["web_search"]],
 	[(n) => `read ${n} ${n === 1 ? "page" : "pages"}`, ["fetch_url"]],
-	[() => "looked up skills", ["find_skills", "suggest_skill"]],
+	[() => "worked with skills", ["find_skills", "suggest_skill"]],
 ];
 
 /** "Read 3 files, edited 2 files, ran a command": what a run of tool calls did, in plain words. */

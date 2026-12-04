@@ -94,7 +94,6 @@ export async function exportAccountData(db: Db, userId: string) {
 			startCommand: project.startCommand,
 			appPort: project.appPort,
 			webAccess: project.webAccess,
-			autoAddSkills: project.autoAddSkills,
 		})
 		.from(project)
 		.where(eq(project.userId, userId));

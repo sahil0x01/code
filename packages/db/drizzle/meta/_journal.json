@@ -330,6 +330,13 @@
       "when": 1796180285854,
       "tag": "0046_chat_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796409084724,
+      "tag": "0047_empty_wolf_cub",
+      "breakpoints": true
     }
   ]
 }

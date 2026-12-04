@@ -14,7 +14,9 @@ export type SkillSuggestion = {
 	why: string;
 };
 
-const HEADER = "Suggested skill:";
+const HEADER = "Skill:";
+/** Runs from before skills were added automatically wrote this header. */
+const OLD_HEADER = "Suggested skill:";
 
 /** The first line of a suggestion's result, which the chat page turns into a card. */
 export function suggestionLine(suggestion: SkillSuggestion) {
@@ -24,9 +26,10 @@ export function suggestionLine(suggestion: SkillSuggestion) {
 /** Reads the first line back. Anything else in the result is ignored. */
 export function readSuggestion(output: string): SkillSuggestion | null {
 	const first = output.split("\n", 1)[0] ?? "";
-	if (!first.startsWith(`${HEADER} `)) return null;
+	const header = first.startsWith(`${HEADER} `) ? HEADER : first.startsWith(`${OLD_HEADER} `) ? OLD_HEADER : null;
+	if (header === null) return null;
 	try {
-		const value = JSON.parse(first.slice(HEADER.length + 1)) as Record<string, unknown>;
+		const value = JSON.parse(first.slice(header.length + 1)) as Record<string, unknown>;
 		const text = (key: string) => (typeof value[key] === "string" ? (value[key] as string) : null);
 		const name = text("name");
 		const repo = text("repo");
