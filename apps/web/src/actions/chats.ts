@@ -6,6 +6,7 @@ import {
 	createChat,
 	deleteChat,
 	getChatForUser,
+	getPendingQuestionForChat,
 	getProjectForUser,
 	markChatSeen,
 	renameChat,
@@ -173,6 +174,12 @@ export async function sendMessage(
 		const chat = await getChatForUser(db, user.id, input.data.chatId);
 		if (!chat) return failure("not_found");
 		if (chat.installationId === null) return failure("disconnected");
+		if (steer && (await getPendingQuestionForChat(db, user.id, chat.id))) {
+			return {
+				status: "error",
+				message: "The agent is waiting for your answer. Answer its question before steering the run.",
+			};
+		}
 
 		const repo = await checkRepo(chat.installationId, chat.projectName);
 		if (repo !== "ok") {

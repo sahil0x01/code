@@ -79,6 +79,10 @@ export function getDeps(): Promise<RunnerDeps> {
 					uploadUrl: (key: string) => store.uploadUrl(key),
 					linkPullRequest: createRecordingLinker(mint, env.APP_URL),
 				},
+				browserFrames: {
+					uploadUrl: (key: string) => store.uploadUrl(key, 300),
+					remove: (key: string) => store.remove(key),
+				},
 			}),
 			db,
 			...(env.PARALLEL_API_KEY && { web: parallelWeb({ apiKey: env.PARALLEL_API_KEY }) }),

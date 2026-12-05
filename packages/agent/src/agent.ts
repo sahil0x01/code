@@ -22,6 +22,7 @@ import {
 	trimmed,
 } from "./compact";
 import { ToolError } from "./errors";
+import { ASK_USER_INSTRUCTIONS, type AskUser, askUserTool } from "./tools/ask-user";
 import {
 	announcedWithoutActing,
 	checkState,
@@ -93,6 +94,8 @@ export type RunAgentOptions = {
 	maxOutputTokens?: number;
 	/** Offered to the model beside the built-in tools. */
 	tools?: ToolSet;
+	/** Lets the model stop and ask the user for a decision. Available in read-only turns too. */
+	askUser?: AskUser;
 	limits?: Partial<AgentLimits>;
 	/** Search and page reading. They change nothing, so read-only turns have them too. */
 	webTools?: ToolSet;
@@ -213,6 +216,7 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 		},
 	});
 	const reading = { list: builtIn.list, read: builtIn.read, grep: builtIn.grep, glob: builtIn.glob } as AgentTools;
+	const ask = options.askUser ? askUserTool(options.askUser) : undefined;
 
 	// Used to ask the model to check its work when it tries to finish without having done so.
 	const steering = options.steering ?? createSteering();
@@ -262,10 +266,13 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 		providerOptions: options.providerOptions,
 		reasoning: options.reasoning,
 		maxOutputTokens: options.maxOutputTokens,
-		instructions: options.instructions ?? SYSTEM_PROMPT,
+		instructions: [options.instructions ?? SYSTEM_PROMPT, ask ? ASK_USER_INSTRUCTIONS : undefined]
+			.filter(Boolean)
+			.join("\n\n"),
 		tools: {
 			...(options.readOnly ? reading : builtIn),
 			task,
+			...(ask && { ask_user: ask }),
 			...(options.webTools as Partial<AgentTools> | undefined),
 			...(options.readOnly ? undefined : (options.tools as Partial<AgentTools> | undefined)),
 		},
@@ -314,7 +321,12 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRun> {
 		// The SDK shows every error a tool throws to the model. Only ToolError is
 		// meant for the model; anything else (the sandbox died) must fail the run.
 		onToolExecutionEnd: ({ toolOutput }) => {
-			if (toolOutput.type === "tool-error" && !(toolOutput.error instanceof ToolError)) {
+			// A Stop is not a broken tool: the run is already ending.
+			if (
+				toolOutput.type === "tool-error" &&
+				!(toolOutput.error instanceof ToolError) &&
+				!isAbort(toolOutput.error)
+			) {
 				fatal ??= { error: toolOutput.error };
 			}
 		},

@@ -4,6 +4,7 @@ export {
 	DockerDriver,
 	destroyAllDockerSandboxes,
 	dockerAvailable,
+	browserDaemon,
 	ensureRecordingImage,
 	ensureSandboxImage,
 	recordingHarness,

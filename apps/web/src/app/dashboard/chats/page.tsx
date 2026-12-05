@@ -8,6 +8,7 @@ import { requireSession } from "@/server/session";
 export const metadata = { title: "Chats" };
 
 const sections: { state: ChatReviewState; title: string }[] = [
+	{ state: "needs_answer", title: "Needs you" },
 	{ state: "needs_review", title: "Needs review" },
 	{ state: "running", title: "Running" },
 	{ state: "done", title: "Done" },

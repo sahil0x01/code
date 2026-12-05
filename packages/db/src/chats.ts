@@ -297,6 +297,8 @@ export async function getChatForUser(db: Db, userId: string, chatId: string) {
 			mergeNote: chat.mergeNote,
 			projectId: chat.projectId,
 			projectName: project.fullName,
+			startCommand: project.startCommand,
+			appPort: project.appPort,
 			installationId: project.installationId,
 			state: chatState,
 			unread: chatUnread,

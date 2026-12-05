@@ -11,6 +11,7 @@ import {
 	projectContext,
 	projectSkill,
 	run,
+	runQuestion,
 	runStep,
 	session,
 	user,
@@ -231,6 +232,20 @@ export async function exportAccountData(db: Db, userId: string) {
 		.innerJoin(run, eq(run.id, runStep.runId))
 		.where(eq(run.userId, userId));
 
+	const questions = await db
+		.select({
+			id: runQuestion.id,
+			runId: runQuestion.runId,
+			chatId: runQuestion.chatId,
+			status: runQuestion.status,
+			questions: runQuestion.questions,
+			answers: runQuestion.answers,
+			createdAt: runQuestion.createdAt,
+			answeredAt: runQuestion.answeredAt,
+		})
+		.from(runQuestion)
+		.where(eq(runQuestion.userId, userId));
+
 	const models = await db
 		.select({
 			id: modelConnection.id,
@@ -262,6 +277,7 @@ export async function exportAccountData(db: Db, userId: string) {
 		attachments: attachments.map((file) => ({ ...file, download: `/api/attachments/${file.id}` })),
 		runs,
 		runSteps,
+		questions,
 		models,
 	};
 }

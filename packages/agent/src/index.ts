@@ -12,6 +12,24 @@ export { compactionThreshold } from "./compact";
 export { experimental_createSteering as createSteering, type Experimental_Steering as Steering, type Experimental_SteeringOutcome as SteeringOutcome } from "ai";
 export { DESIGN_FILE, DESIGN_HELPER_ROLE, readProjectDesign } from "./design";
 export { ToolError } from "./errors";
+export {
+	BROWSER_INSTRUCTIONS,
+	type BrowserClient,
+	type BrowserSnapshot,
+	type BrowserTools,
+	browserTools,
+} from "./tools/browser";
+export {
+	ASK_USER_DESCRIPTION,
+	ASK_USER_INSTRUCTIONS,
+	type AskUser,
+	type AskUserAnswer,
+	type AskUserQuestion,
+	askUserInputSchema,
+	askUserQuestionSchema,
+	askUserTool,
+	formatAnswers,
+} from "./tools/ask-user";
 export { foldersAbove } from "./guidance";
 export { imageShelf } from "./image-shelf";
 export { ADDED_SKILLS_DIR, readSkills, type Skill, skillInstructions, writeAddedSkills } from "./skills";

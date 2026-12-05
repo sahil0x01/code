@@ -25,6 +25,8 @@ type Props = {
 	/** The chat's branch, or the base branch until it has one. */
 	branch: string;
 	canMerge: boolean;
+	/** The agent is waiting for an answer, so a new message cannot be sent yet. */
+	blocked?: boolean;
 };
 
 const initialState: ChatState = { status: "idle" };
@@ -40,6 +42,7 @@ export function MessageForm({
 	projectId,
 	branch,
 	canMerge,
+	blocked = false,
 }: Props) {
 	const [reasoning, setReasoning] = useState(defaultReasoning);
 	const [content, setContent] = useState("");
@@ -48,7 +51,7 @@ export function MessageForm({
 	const steerButton = useRef<HTMLButtonElement>(null);
 	// A command changes how a run works, so it cannot join one that already started.
 	const command = content.trimStart().startsWith("/");
-	const canSteer = running !== undefined && !running.stopping && !command;
+	const canSteer = running !== undefined && !running.stopping && !command && !blocked;
 
 	const [state, formAction, pending] = useActionState(
 		async (previous: ChatState, formData: FormData) => {
@@ -93,8 +96,15 @@ export function MessageForm({
 						}}
 						maxLength={MAX_MESSAGE_LENGTH}
 						rows={1}
+						disabled={blocked}
 						aria-label="Message"
-						placeholder={running ? "Queue a follow-up..." : "Reply to the agent... @ for files, / for commands"}
+						placeholder={
+							blocked
+								? "Answer the agent's question above first."
+								: running
+									? "Queue a follow-up..."
+									: "Reply to the agent... @ for files, / for commands"
+						}
 						className="field-sizing-content max-h-48 min-h-12 resize-none bg-transparent px-3 py-3 text-[15px] leading-relaxed outline-none placeholder:text-subtle"
 					/>
 
@@ -138,7 +148,7 @@ export function MessageForm({
 							)}
 							<IconButton
 								type="submit"
-								disabled={pending || content.trim() === ""}
+								disabled={pending || content.trim() === "" || blocked}
 								icon="send"
 								busy={pending}
 								label={pending ? "Sending" : running ? "Queue" : "Send"}

@@ -576,6 +576,156 @@ export const runStep = pgTable(
 	(t) => [unique("run_step_run_index_unique").on(t.runId, t.stepIndex)],
 );
 
+export type RunQuestionOption = {
+	label: string;
+	description?: string;
+	recommended?: boolean;
+};
+
+/** One decision the agent asked the user to make while a run waits. */
+export type RunQuestion = {
+	/** A short label such as "Auth" or "Scope". */
+	header: string;
+	question: string;
+	options: RunQuestionOption[];
+	multiSelect?: boolean;
+};
+
+export type RunQuestionAnswer = {
+	header: string;
+	selected: string[];
+	custom: string | null;
+	skipped: boolean;
+};
+
+export const runQuestionStatuses = ["pending", "answered", "expired", "cancelled"] as const;
+export type RunQuestionStatus = (typeof runQuestionStatuses)[number];
+
+export const browserSessionStatuses = ["starting", "live", "closed", "failed"] as const;
+export type BrowserSessionStatus = (typeof browserSessionStatuses)[number];
+export type BrowserController = "agent" | "user";
+
+export const browserCommandKinds = ["click", "type", "key", "scroll"] as const;
+export type BrowserCommandKind = (typeof browserCommandKinds)[number];
+
+export type BrowserCommandPayload = {
+	x?: number;
+	y?: number;
+	text?: string;
+	key?: string;
+	dy?: number;
+};
+
+export const browserCommandStatuses = ["queued", "claimed", "applied", "failed"] as const;
+export type BrowserCommandStatus = (typeof browserCommandStatuses)[number];
+
+/** The live browser a run opened: one page the agent and the user share. */
+export const browserSession = pgTable(
+	"browser_session",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		chatId: uuid("chat_id")
+			.notNull()
+			.references(() => chat.id, { onDelete: "cascade" }),
+		runId: uuid("run_id")
+			.notNull()
+			.references(() => run.id, { onDelete: "cascade" }),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+		status: text("status").$type<BrowserSessionStatus>().notNull().default("starting"),
+		controller: text("controller").$type<BrowserController>().notNull().default("agent"),
+		url: text("url"),
+		/** The latest frame in R2, refreshed while someone is watching. */
+		frameKey: text("frame_key"),
+		frameSeq: integer("frame_seq").notNull().default(0),
+		frameAt: timestamp("frame_at", { withTimezone: true }),
+		/** Last time the pane asked for a frame; frames stop when nobody watches. */
+		viewerAt: timestamp("viewer_at", { withTimezone: true }),
+		error: text("error"),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+		endedAt: timestamp("ended_at", { withTimezone: true }),
+	},
+	(t) => [
+		index("browser_session_chat_idx").on(t.chatId, t.createdAt),
+		index("browser_session_run_idx").on(t.runId),
+		check(
+			"browser_session_status_check",
+			sql`${t.status} in (${sql.raw(browserSessionStatuses.map((status) => `'${status}'`).join(", "))})`,
+		),
+		check("browser_session_controller_check", sql`${t.controller} in ('agent', 'user')`),
+	],
+);
+
+/** Input the user sends to the live browser. The run's worker applies it. */
+export const browserCommand = pgTable(
+	"browser_command",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		sessionId: uuid("session_id")
+			.notNull()
+			.references(() => browserSession.id, { onDelete: "cascade" }),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+		kind: text("kind").$type<BrowserCommandKind>().notNull(),
+		payload: jsonb("payload").$type<BrowserCommandPayload>().notNull().default({}),
+		status: text("status").$type<BrowserCommandStatus>().notNull().default("queued"),
+		error: text("error"),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+		appliedAt: timestamp("applied_at", { withTimezone: true }),
+	},
+	(t) => [
+		index("browser_command_queue_idx").on(t.sessionId, t.status, t.createdAt),
+		check(
+			"browser_command_kind_check",
+			sql`${t.kind} in (${sql.raw(browserCommandKinds.map((kind) => `'${kind}'`).join(", "))})`,
+		),
+		check(
+			"browser_command_status_check",
+			sql`${t.status} in (${sql.raw(browserCommandStatuses.map((status) => `'${status}'`).join(", "))})`,
+		),
+	],
+);
+
+/**
+ * A batch of questions the agent asked mid-run. The tool call waits until the row is
+ * answered, expires, or the run ends, then continues with the same run.
+ */
+export const runQuestion = pgTable(
+	"run_question",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		runId: uuid("run_id")
+			.notNull()
+			.references(() => run.id, { onDelete: "cascade" }),
+		chatId: uuid("chat_id")
+			.notNull()
+			.references(() => chat.id, { onDelete: "cascade" }),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+		attempt: integer("attempt").notNull(),
+		toolCallId: text("tool_call_id").notNull(),
+		status: text("status").$type<RunQuestionStatus>().notNull().default("pending"),
+		questions: jsonb("questions").$type<RunQuestion[]>().notNull(),
+		answers: jsonb("answers").$type<RunQuestionAnswer[]>(),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+		answeredAt: timestamp("answered_at", { withTimezone: true }),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+	},
+	(t) => [
+		uniqueIndex("run_question_call_unique").on(t.runId, t.toolCallId),
+		index("run_question_run_status_idx").on(t.runId, t.status),
+		index("run_question_chat_idx").on(t.chatId),
+		check(
+			"run_question_status_check",
+			sql`${t.status} in (${sql.raw(runQuestionStatuses.map((status) => `'${status}'`).join(", "))})`,
+		),
+	],
+);
+
 /**
  * Videos waiting to be removed from storage. A database trigger on `run` adds a row whenever
  * a recording stops being referenced, including through a cascade, so no code path can forget.

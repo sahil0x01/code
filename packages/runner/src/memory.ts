@@ -46,6 +46,17 @@ function describeRun(past: EarlierRun) {
 			...[...commands].slice(-MAX_ITEMS / 2).map(([command, result]) => `- ${command} -> ${result}`),
 		);
 	}
+	const decisions = past.questions.flatMap((batch) =>
+		batch.questions.flatMap((question, index) => {
+			const answer = batch.answers?.[index];
+			if (!answer || answer.skipped) return [];
+			const chosen = [...answer.selected, answer.custom ?? ""].filter(Boolean).join("; ");
+			return chosen ? [`- ${question.header}: ${chosen}`] : [];
+		}),
+	);
+	if (decisions.length > 0) {
+		lines.push("Decisions:", ...decisions.slice(-MAX_ITEMS / 2));
+	}
 	return lines.join("\n");
 }
 

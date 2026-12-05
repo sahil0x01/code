@@ -164,7 +164,7 @@ export async function uploadFile(
 	sandbox: Sandbox,
 	path: string,
 	url: string,
-	type: "video/webm" | "image/png",
+	type: "video/webm" | "image/png" | "image/jpeg",
 	signal?: AbortSignal,
 ) {
 	const result = await sandbox.exec(

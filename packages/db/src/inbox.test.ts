@@ -6,6 +6,7 @@ import {
 	cancelRun,
 	claimRun,
 	createChat,
+	createRunQuestion,
 	finishRun,
 	getChatForUser,
 	getInbox,
@@ -75,6 +76,37 @@ describe("chat review state", () => {
 		expect((await view(userId, chatId)).state).toBe("needs_review");
 	});
 
+	it("shows a chat as needing an answer while the agent waits", async () => {
+		const { userId, chatId, runId } = await start();
+		const claimed = await claimRun(db, runId);
+		if (!claimed.ok) throw new Error(claimed.reason);
+		const question = await createRunQuestion(db, {
+			runId,
+			chatId,
+			userId,
+			attempt: claimed.run.attempt,
+			toolCallId: "call-1",
+			questions: [
+				{
+					header: "Auth",
+					question: "Which session?",
+					options: [{ label: "Existing" }, { label: "Token" }],
+				},
+			],
+			expiresAt: new Date(Date.now() + 60_000),
+		});
+
+		expect(await view(userId, chatId)).toEqual({ state: "needs_answer", unread: false });
+		const inbox = await getInbox(db, userId);
+		expect(inbox).toMatchObject({
+			running: 1,
+			needsAnswer: 1,
+			questions: [{ id: question.id, chatId, runId, header: "Auth" }],
+		});
+		await finishRun(db, runId, { status: "cancelled", stopReason: "aborted" });
+		expect((await view(userId, chatId)).state).toBe("needs_review");
+	});
+
 	it("needs review again after a follow-up finishes", async () => {
 		const { userId, chatId, runId } = await start();
 		await finish(runId);
@@ -128,15 +160,25 @@ describe("chat review state", () => {
 	it("counts the inbox for one user only", async () => {
 		const { userId, chatId, runId } = await start();
 		await start();
-		expect(await getInbox(db, userId)).toEqual({ queued: 1, running: 0, needsReview: 0, unread: 0, finished: [] });
+		expect(await getInbox(db, userId)).toEqual({
+			queued: 1,
+			running: 0,
+			needsAnswer: 0,
+			needsReview: 0,
+			unread: 0,
+			finished: [],
+			questions: [],
+		});
 
 		await finish(runId);
 		expect(await getInbox(db, userId)).toEqual({
 			queued: 0,
 			running: 0,
+			needsAnswer: 0,
 			needsReview: 1,
 			unread: 1,
 			finished: [{ runId, chatId, title: "Fix the test", status: "succeeded" }],
+			questions: [],
 		});
 		expect(await listChats(db, userId)).toMatchObject([{ id: chatId, state: "needs_review", unread: true }]);
 	});

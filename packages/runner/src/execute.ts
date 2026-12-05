@@ -3,6 +3,7 @@ import {
 	type AgentRun,
 	type AgentStep,
 	type BaseMerge,
+	BROWSER_INSTRUCTIONS,
 	changedSince,
 	createSteering,
 	ADDED_SKILLS_DIR,
@@ -83,12 +84,14 @@ import { type Sandbox, SandboxCapacityError, type SandboxDriver, SandboxError } 
 import { recordingKey, screenshotKey } from "@prefill/storage";
 import type { LanguageModel, UserModelMessage } from "ai";
 import { attachFiles } from "./attachments";
+import { createLiveBrowser } from "./browser";
 import { checkAppTool } from "./check-app";
 import { describeDetected, type Detected, findProject, startTimeoutFor } from "./detect-app";
 import { liveWriter } from "./live";
 import { withEarlierWork, workSummary } from "./memory";
 import { expandMessage } from "./message";
 import { captureProof, changesCode, demoGap, proofInstructions } from "./proof";
+import { createAskUser, QuestionTimeoutError } from "./questions";
 import { uploadFile } from "./recording";
 import { redactor } from "./redact";
 
@@ -116,6 +119,12 @@ export type RunnerDeps = {
 	stopPollMs?: number;
 	/** How often a running run tells the database it is alive. */
 	heartbeatMs?: number;
+	/** How long ask_user waits for the user before stopping the run. */
+	questionTimeoutMs?: number;
+	/** How often ask_user checks for an answer. */
+	questionPollMs?: number;
+	/** How many question batches one run may ask. */
+	maxQuestionsPerRun?: number;
 	/** Save the work to the branch after this many steps, so a crash loses little. */
 	checkpointEverySteps?: number;
 	/** The run fails when the workspace is bigger than this. */
@@ -146,6 +155,11 @@ export type RunnerDeps = {
 	liveUpdates?: boolean;
 	/** Without it, runs that ask for a recording say it is not set up. */
 	recorder?: Recorder;
+	/** Object storage for live browser frames. Without it the agent still gets the browser. */
+	browserFrames?: {
+		uploadUrl(key: string): Promise<string>;
+		remove(key: string): Promise<void>;
+	};
 };
 
 export type OwnModel = {
@@ -321,7 +335,7 @@ function instructionsFor(
 			"- The chat's plan (write_plan): " +
 				(notes.readOnly
 					? "this turn is read-only, so change it only to record what the user decided."
-					: "for any work with several steps, write it before you change anything: goal, what the user asked for in their words, approach, and the steps as a checklist. Make each step concrete and checkable (a file, a behaviour, a command that proves it), and put the checks that prove the whole task last. Tick steps off as you finish them, and rewrite it as soon as you learn something that changes the approach or the user steers or decides something. Before you finish, read the user's request and the plan again and make sure every requirement is done or said to be left out, and why. Send the whole document each time. Use the todo checklist for the live view, and the plan for what must outlive this run. When the task is unclear or risky (it deletes data, spends money, or has several reasonable readings), ask the user your questions in your reply and change nothing until they answer."),
+					: "for any work with several steps, write it before you change anything: goal, what the user asked for in their words, approach, and the steps as a checklist. Make each step concrete and checkable (a file, a behaviour, a command that proves it), and put the checks that prove the whole task last. Tick steps off as you finish them, and rewrite it as soon as you learn something that changes the approach or the user steers or decides something. Before you finish, read the user's request and the plan again and make sure every requirement is done or said to be left out, and why. Send the whole document each time. Use the todo checklist for the live view, and the plan for what must outlive this run. When the task is unclear or risky (it deletes data, spends money, or has several reasonable readings), ask the user before changing anything: use the ask_user tool when it is available; otherwise ask in your reply and change nothing until they answer."),
 			"- The project notes (update_context): preferences first. When the user tells you something that should last for the whole project (where and how to deploy, which server or host, tools or frameworks to use or avoid, how they want work done), save it right away in their words, even if it arrives as a message while you work. Never store passwords, keys or tokens. When you finish, add one line to done with today's date for what was finished and why, and update overview, conventions or status if they changed. Keep sections short and remove what is no longer true.",
 			"Trust the code over a note or plan that is out of date, and fix it. Skip both for trivial changes and plain questions.",
 			notes.text ? "" : "The project has no notes yet: start them with what you learn (overview, conventions, preferences, status).",
@@ -669,6 +683,38 @@ async function perform(
 	};
 	let unwatch = watch();
 	const abort = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
+	const liveBrowser =
+		browser && app
+			? createLiveBrowser({
+					db: deps.db,
+					sandbox,
+					app,
+					env,
+					userId: context.run.userId,
+					chatId: chat.id,
+					runId,
+					attempt,
+					signal: abort,
+					frames: deps.browserFrames,
+				})
+			: undefined;
+	let questionTimeout: string | undefined;
+	const askUser = createAskUser({
+		db: deps.db,
+		runId,
+		chatId: chat.id,
+		userId: context.run.userId,
+		attempt,
+		signal: abort,
+		clean: redact.text,
+		timeoutMs: deps.questionTimeoutMs,
+		pollMs: deps.questionPollMs,
+		maxPerRun: deps.maxQuestionsPerRun,
+		onTimeout: (message) => {
+			questionTimeout = message;
+			stop.abort();
+		},
+	});
 
 	let lastFiles: Awaited<ReturnType<typeof changedSince>> = [];
 	let verification: RunVerification | undefined;
@@ -967,28 +1013,32 @@ async function perform(
 						: undefined,
 				messages: await attachFiles(sandbox, withEarlierWork(await expanded(), memory), inputs),
 				steering,
+				askUser,
 				steered: await Promise.all(context.steered.map((sent) => asUserMessage(sandbox, sent, inputs, skills))),
 				toolImages: inputs.toolImage,
 				readOnly,
 				env,
-				instructions: instructionsFor(
-					context,
-					branch,
-					[setup, describeDetected(detected), overview].filter(Boolean).join("\n") || undefined,
-					before.steps > 0,
-					recorder ? proofInstructions(app) : undefined,
-					rules,
-					design,
-					app !== undefined,
-					browserProblem,
-					merge,
-					skillInstructions(skills),
-					readOnly && !planOnly,
-					deps.allowedDomains !== undefined,
-					web !== undefined,
-					skillSet !== undefined,
-					{ text: context.projectNotes, canUpdate: contextSet !== undefined, readOnly, plan: context.chat.plan },
-				),
+				instructions: [
+					instructionsFor(
+						context,
+						branch,
+						[setup, describeDetected(detected), overview].filter(Boolean).join("\n") || undefined,
+						before.steps > 0,
+						recorder ? proofInstructions(app) : undefined,
+						rules,
+						design,
+						app !== undefined,
+						browserProblem,
+						merge,
+						skillInstructions(skills),
+						readOnly && !planOnly,
+						deps.allowedDomains !== undefined,
+						web !== undefined,
+						skillSet !== undefined,
+						{ text: context.projectNotes, canUpdate: contextSet !== undefined, readOnly, plan: context.chat.plan },
+					),
+					liveBrowser ? BROWSER_INSTRUCTIONS : "",
+				].join("\n\n"),
 				// Kept in read-only turns too, which take only these extra tools: notes change no files.
 				webTools: { ...web, ...skillSet, ...contextSet },
 				otherCost: () => webSpent,
@@ -1005,6 +1055,7 @@ async function perform(
 				},
 				tools: {
 					...(app && { check_app: checkAppTool(sandbox, { ...app, env }, { images: inputs.toolImage }) }),
+					...(liveBrowser?.tools ?? {}),
 				},
 				limits: {
 					...deps.limits,
@@ -1042,6 +1093,10 @@ async function perform(
 		// Saved before the run ends, so a message the agent read never also runs after it.
 		await settle(reads, STEERING_SETTLE_MS);
 	}
+	// The stop may have won the race against the error the question tool threw.
+	if (questionTimeout && agentError === undefined) {
+		agentError = new QuestionTimeoutError(questionTimeout);
+	}
 	// A hung worker can wake up after the run moved on; it must not save over the new attempt.
 	if (!fence.superseded && !(await touchRun(deps.db, runId, attempt).catch(() => true))) {
 		fence.superseded = true;
@@ -1051,11 +1106,13 @@ async function perform(
 	// Our own stops keep their wording; only what the model call threw is the provider's. A sandbox
 	// that stopped answering is ours too, whatever model the run used.
 	const explain = (error: unknown) =>
-		error instanceof SandboxError
-			? `The sandbox stopped answering, so the run could not go on: ${describe(error)}`
-			: own && !diskExceeded
-				? own.explain(error)
-				: describe(error);
+		error instanceof QuestionTimeoutError
+			? describe(error)
+			: error instanceof SandboxError
+				? `The sandbox stopped answering, so the run could not go on: ${describe(error)}`
+				: own && !diskExceeded
+					? own.explain(error)
+					: describe(error);
 
 	// Running out stops the work the same way Stop does, so it is told apart here.
 	const cutShort = outOfCredits && (agentError !== undefined || agent?.stoppedBy === "aborted");
@@ -1116,6 +1173,8 @@ async function perform(
 		}
 	}
 
+	// The live browser holds the app and Chromium; proof starts both fresh.
+	await liveBrowser?.close();
 	// Recorded last, so nothing the running app or the proof commands write is committed.
 	await prove(saveError === undefined ? pullNumber : null);
 

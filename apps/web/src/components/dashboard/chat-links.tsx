@@ -18,6 +18,7 @@ type Item = {
 };
 
 const sections: { state: ChatReviewState; title: string }[] = [
+	{ state: "needs_answer", title: "Needs you" },
 	{ state: "needs_review", title: "Needs review" },
 	{ state: "running", title: "Running" },
 	{ state: "done", title: "Done" },
@@ -110,7 +111,7 @@ function ChatLinks({ chats, pathname }: { chats: Item[]; pathname: string }) {
 									: "border-transparent text-muted hover:bg-surface-2 hover:text-foreground"
 							}`}
 						>
-							<RunStatusDot status={chat.status} />
+							<RunStatusDot status={chat.status} waiting={chat.state === "needs_answer"} />
 							<span
 								className={`min-w-0 truncate ${chat.unread ? "font-semibold text-foreground" : ""}`}
 							>

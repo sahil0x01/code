@@ -149,7 +149,7 @@ describe("credits", () => {
 		await claimRun(db, created.runId, { credits: true });
 		await addSandboxCost(db, created.runId, 0, 30_000);
 		await finishRun(db, created.runId, { status: "failed", stopReason: "error" });
-		await settleRuns(db, "all");
+		await settleRuns(db, { runIds: [created.runId] });
 		await settleRuns(db, { runIds: [created.runId] });
 		expect(await creditBalance(db, userId)).toBe(1_000_000 - 5_000);
 	});

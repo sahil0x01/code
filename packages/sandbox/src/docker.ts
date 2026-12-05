@@ -164,6 +164,11 @@ export function recordingHarness() {
 	return readFileSync(path.join(recordingDir(), "record.mjs"), "utf8");
 }
 
+/** The persistent browser the agent and the user share during a run. */
+export function browserDaemon() {
+	return readFileSync(path.join(recordingDir(), "server.mjs"), "utf8");
+}
+
 export function sandboxImage() {
 	return imageTag("prefill-sandbox", imageDir(), ["Dockerfile"]);
 }

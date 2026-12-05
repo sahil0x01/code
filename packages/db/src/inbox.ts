@@ -1,12 +1,18 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "./index";
-import { chat, run } from "./schema";
+import { chat, run, runQuestion } from "./schema";
 
-export type ChatReviewState = "running" | "needs_review" | "done";
+export type ChatReviewState = "needs_answer" | "running" | "needs_review" | "done";
 
 // Table names are written out because these run as subqueries of a query on `chat`.
 // A run cancelled before it started did no work, so there is nothing to review.
 export const chatState = sql<ChatReviewState>`case
+	when exists (
+		select 1 from run_question q
+		join run r on r.id = q.run_id
+		where r.chat_id = "chat"."id" and r.status = 'running'
+		and q.status = 'pending' and q.expires_at > now()
+	) then 'needs_answer'
 	when exists (
 		select 1 from run r where r.chat_id = "chat"."id" and r.status in ('queued', 'running')
 	) then 'running'
@@ -91,13 +97,26 @@ export type FinishedRun = {
 	status: "succeeded" | "failed";
 };
 
+export type PendingQuestion = {
+	id: string;
+	chatId: string;
+	runId: string;
+	title: string;
+	header: string;
+	createdAt: Date;
+	expiresAt: Date;
+};
+
 export type Inbox = {
 	queued: number;
 	running: number;
+	needsAnswer: number;
 	needsReview: number;
 	unread: number;
 	/** Newest first, from the last day. */
 	finished: FinishedRun[];
+	/** Oldest first: the one that has waited longest needs attention first. */
+	questions: PendingQuestion[];
 };
 
 export async function getInbox(db: Db, userId: string): Promise<Inbox> {
@@ -116,6 +135,29 @@ export async function getInbox(db: Db, userId: string): Promise<Inbox> {
 		})
 		.from(run)
 		.where(and(eq(run.userId, userId), inArray(run.status, ["queued", "running"])));
+
+	const questions = await db
+		.select({
+			id: runQuestion.id,
+			chatId: runQuestion.chatId,
+			runId: runQuestion.runId,
+			title: chat.title,
+			header: sql<string>`coalesce(${runQuestion.questions}->0->>'header', 'Question')`,
+			createdAt: runQuestion.createdAt,
+			expiresAt: runQuestion.expiresAt,
+		})
+		.from(runQuestion)
+		.innerJoin(run, eq(run.id, runQuestion.runId))
+		.innerJoin(chat, eq(chat.id, runQuestion.chatId))
+		.where(
+			and(
+				eq(runQuestion.userId, userId),
+				eq(runQuestion.status, "pending"),
+				eq(run.status, "running"),
+				gt(runQuestion.expiresAt, new Date()),
+			),
+		)
+		.orderBy(runQuestion.createdAt);
 
 	const finished = await db
 		.select({
@@ -139,8 +181,10 @@ export async function getInbox(db: Db, userId: string): Promise<Inbox> {
 	return {
 		queued: runs?.queued ?? 0,
 		running: runs?.running ?? 0,
+		needsAnswer: questions.length,
 		needsReview: chats?.needsReview ?? 0,
 		unread: chats?.unread ?? 0,
 		finished,
+		questions,
 	};
 }

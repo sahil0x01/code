@@ -4,6 +4,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { buttonClass } from "@/components/ui/styles";
 import { formatCost, formatTokens } from "@/lib/format";
 import { durationSince } from "@/lib/time";
+import { QuestionCard, type QuestionCardData } from "./question-card";
 import { RunActivity, type SteeredItem } from "./run-activity";
 import { RunStatusBadge } from "./run-status";
 
@@ -113,6 +114,7 @@ export function RunPanel({
 	canPlay,
 	steering = false,
 	steered = [],
+	questions = [],
 }: {
 	chatId: string;
 	canPlay: boolean;
@@ -123,6 +125,8 @@ export function RunPanel({
 	steering?: boolean;
 	/** Messages the agent read while it worked, shown among the steps where it read them. */
 	steered?: SteeredItem[];
+	/** Decisions the agent asked for during this run, oldest first. */
+	questions?: QuestionCardData[];
 }) {
 	const active = run.status === "queued" || run.status === "running";
 	const detail = (count: number, note: string) => (count > 0 ? ` (${formatTokens(count)} ${note})` : "");
@@ -151,11 +155,23 @@ export function RunPanel({
 				steered={steered}
 				summary={
 					<>
-						<RunStatusBadge status={run.status} ahead={ahead} />
+						<RunStatusBadge
+							status={run.status}
+							ahead={ahead}
+							waiting={questions.some((question) => question.status === "pending") && run.status === "running"}
+						/>
 						<span className="font-mono text-xs text-subtle">{facts.join(" · ")}</span>
 					</>
 				}
 			/>
+
+			{questions.map((question) => (
+				<QuestionCard
+					key={question.id}
+					question={question}
+					runActive={run.status === "running"}
+				/>
+			))}
 
 			{steering && (
 				<p className="text-sm text-muted">

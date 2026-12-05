@@ -11,6 +11,7 @@ export type Db = ReturnType<typeof createDb>;
 
 export * from "./account";
 export * from "./attachments";
+export * from "./browser";
 export * from "./chats";
 export * from "./connections";
 export * from "./credits";
@@ -21,6 +22,7 @@ export * from "./jobs";
 export * from "./merge";
 export * from "./preferences";
 export * from "./projects";
+export * from "./questions";
 export * from "./recordings";
 export * from "./chat-plan";
 export * from "./context-format";

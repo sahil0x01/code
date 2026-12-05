@@ -8,11 +8,17 @@ const action = (name: string, target: string, ending = "", isError = false) => (
 	ending,
 	isError,
 });
-const past = (request: string, actions: EarlierRun["actions"], status: EarlierRun["status"] = "succeeded") => ({
+const past = (
+	request: string,
+	actions: EarlierRun["actions"],
+	status: EarlierRun["status"] = "succeeded",
+	questions: EarlierRun["questions"] = [],
+) => ({
 	id: request,
 	request,
 	status,
 	actions,
+	questions,
 });
 
 describe("workSummary", () => {
@@ -58,6 +64,25 @@ describe("workSummary", () => {
 		expect(summary.length).toBeLessThan(9000);
 		expect(summary).toContain("request-29");
 		expect(summary).not.toContain("request-0\n");
+	});
+
+	it("keeps the decisions the user made", () => {
+		const summary = workSummary([
+			past("Add checkout", [], "succeeded", [
+				{
+					questions: [
+						{
+							header: "Auth",
+							question: "Which session?",
+							options: [{ label: "Existing" }, { label: "Token" }],
+						},
+					],
+					answers: [{ header: "Auth", selected: ["Existing"], custom: null, skipped: false }],
+				},
+			]),
+		]);
+		expect(summary).toContain("Decisions:");
+		expect(summary).toContain("- Auth: Existing");
 	});
 
 	it("has nothing to say without earlier work, and cleans what it says", () => {

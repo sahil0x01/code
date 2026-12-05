@@ -31,6 +31,17 @@ export function recordingKey(input: { userId: string; chatId: string; runId: str
 /** A screenshot sits beside its run's video, so both are found and removed alike. */
 export const screenshotKey = (video: string, number: number) => video.replace(/\.webm$/, `-${number}.png`);
 
+/** One frame of a live browser session, replaced as the page changes. */
+export function browserFrameKey(input: {
+	userId: string;
+	chatId: string;
+	sessionId: string;
+	seq: number;
+}) {
+	const user = input.userId.replaceAll(/[^A-Za-z0-9_-]/g, "_");
+	return `browser/${user}/${input.chatId}/${input.sessionId}-${input.seq}.jpg`;
+}
+
 export function createR2Store(config: R2Config) {
 	const client = new AwsClient({
 		accessKeyId: config.accessKeyId,

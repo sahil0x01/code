@@ -17,12 +17,18 @@ const dot: Record<RunStatus, string> = {
 };
 
 // A chat that has no runs yet shows a hollow dot (status null).
-export function RunStatusDot({ status }: { status: RunStatus | null }) {
+export function RunStatusDot({
+	status,
+	waiting = false,
+}: {
+	status: RunStatus | null;
+	waiting?: boolean;
+}) {
 	return (
 		<span
 			aria-hidden="true"
-			className={`size-2 shrink-0 ${status ? dot[status] : "bg-border"} ${
-				status === "running" ? "blink" : ""
+			className={`size-2 shrink-0 ${waiting ? "bg-accent" : status ? dot[status] : "bg-border"} ${
+				status === "running" && !waiting ? "blink" : ""
 			}`}
 		/>
 	);
@@ -41,20 +47,24 @@ export function UnreadMark() {
 export function RunStatusBadge({
 	status,
 	ahead = 0,
+	waiting = false,
 }: {
 	status: RunStatus;
 	ahead?: number;
+	waiting?: boolean;
 }) {
 	return (
 		<span
 			className={`inline-flex shrink-0 items-center gap-2 text-sm ${
-				status === "failed" ? "text-red" : "text-muted"
+				status === "failed" ? "text-red" : waiting ? "text-foreground" : "text-muted"
 			}`}
 		>
-			<RunStatusDot status={status} />
-			{status === "queued" && ahead > 0
-				? `Queued (${ahead} ahead)`
-				: label[status]}
+			<RunStatusDot status={status} waiting={waiting} />
+			{waiting
+				? "Waiting for you"
+				: status === "queued" && ahead > 0
+					? `Queued (${ahead} ahead)`
+					: label[status]}
 		</span>
 	);
 }

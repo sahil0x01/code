@@ -4,12 +4,14 @@ import { Files } from "pixelarticons/react/Files.js";
 import { GitPullRequest } from "pixelarticons/react/GitPullRequest.js";
 import { ClipboardNote } from "pixelarticons/react/ClipboardNote.js";
 import { Message } from "pixelarticons/react/Message.js";
+import { Monitor } from "pixelarticons/react/Monitor.js";
 import { Activity, type ReactNode, useState } from "react";
 import { iconSize } from "@/components/ui/icon-button";
 import { Tooltip } from "@/components/ui/tooltip";
 
 const tabs = [
 	{ id: "chat", label: "Chat", icon: Message },
+	{ id: "browser", label: "Browser", icon: Monitor },
 	{ id: "changes", label: "Changes", icon: GitPullRequest },
 	{ id: "files", label: "Files", icon: Files },
 	{ id: "notes", label: "Plan and project notes", icon: ClipboardNote },
@@ -17,7 +19,14 @@ const tabs = [
 
 type Tab = (typeof tabs)[number]["id"];
 
-type Props = { thread: ReactNode; composer: ReactNode; changes: ReactNode; files: ReactNode; notes: ReactNode };
+type Props = {
+	thread: ReactNode;
+	composer: ReactNode;
+	browser: ReactNode;
+	changes: ReactNode;
+	files: ReactNode;
+	notes: ReactNode;
+};
 
 function Tabs({
 	shown,
@@ -51,7 +60,7 @@ function Tabs({
 
 // Side by side on wide screens, one at a time with tabs on narrow ones. Each side
 // scrolls on its own and the composer stays at the bottom.
-export function ChatWorkspace({ thread, composer, changes, files, notes }: Props) {
+export function ChatWorkspace({ thread, composer, browser, changes, files, notes }: Props) {
 	const [active, setActive] = useState<Tab>("chat");
 	// Files are only loaded once someone asks for them.
 	const [openedFiles, setOpenedFiles] = useState(false);
@@ -59,8 +68,15 @@ export function ChatWorkspace({ thread, composer, changes, files, notes }: Props
 		setActive(tab);
 		if (tab === "files") setOpenedFiles(true);
 	};
-	// On wide screens the chat is always there, and the right side shows one of the other two.
-	const side = active === "files" ? "files" : active === "notes" ? "notes" : "changes";
+	// On wide screens the chat is always there, and the right side shows one of the other panels.
+	const side =
+		active === "browser"
+			? "browser"
+			: active === "files"
+				? "files"
+				: active === "notes"
+					? "notes"
+					: "changes";
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-rows-1">
@@ -77,6 +93,9 @@ export function ChatWorkspace({ thread, composer, changes, files, notes }: Props
 				className={`${active === "chat" ? "hidden" : "flex"} min-h-0 min-w-0 flex-1 flex-col xl:flex xl:border-l xl:border-border`}
 			>
 				<Tabs shown={tabs.slice(1)} active={side} onSelect={select} className="hidden px-4 xl:flex" />
+				{side === "browser" && (
+					<div className="flex min-h-0 flex-1 flex-col">{browser}</div>
+				)}
 				<div className={`${side === "changes" ? "flex" : "hidden"} min-h-0 flex-1 flex-col`}>
 					{changes}
 				</div>

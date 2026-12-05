@@ -3,15 +3,20 @@ import { loadAttachments } from "./attachments";
 import { availableCredits, runCharge, settleRuns } from "./credits";
 import type { Db } from "./index";
 import { getProjectContext } from "./project-context";
+import { listAnsweredRunQuestions } from "./questions";
 import { loadProjectSkillFiles } from "./skills";
 import {
 	type ChangedFile,
+	browserSession,
 	chat,
 	message,
 	project,
 	projectEnvVar,
 	type SkillFile,
 	run,
+	runQuestion,
+	type RunQuestion,
+	type RunQuestionAnswer,
 	type RunStopReason,
 	type RunLive,
 	type RunRecording,
@@ -167,6 +172,21 @@ export function claimRun(db: Db, runId: string, options: ClaimOptions = {}) {
 			})
 			.where(eq(run.id, runId))
 			.returning({ attempt: run.attempts });
+
+		// A new attempt replaces every question the previous one was waiting on.
+		await tx
+			.update(runQuestion)
+			.set({ status: "cancelled" })
+			.where(and(eq(runQuestion.runId, runId), eq(runQuestion.status, "pending")));
+		await tx
+			.update(browserSession)
+			.set({ status: "closed", endedAt: now, updatedAt: now })
+			.where(
+				and(
+					eq(browserSession.runId, runId),
+					inArray(browserSession.status, ["starting", "live"]),
+				),
+			);
 
 		const { status: _status, ...claimed } = current;
 		return { ok: true, run: { ...claimed, attempt: started?.attempt ?? 1 } };
@@ -327,6 +347,21 @@ export function finishRun(db: Db, runId: string, outcome: RunOutcome, attempt?: 
 				.returning({ id: message.id });
 			messageId = created?.id ?? null;
 		}
+
+		// The run is over, so nothing may stay answerable or live.
+		await tx
+			.update(runQuestion)
+			.set({ status: "cancelled" })
+			.where(and(eq(runQuestion.runId, runId), eq(runQuestion.status, "pending")));
+		await tx
+			.update(browserSession)
+			.set({ status: "closed", endedAt: now, updatedAt: now })
+			.where(
+				and(
+					eq(browserSession.runId, runId),
+					inArray(browserSession.status, ["starting", "live"]),
+				),
+			);
 
 		await tx.update(chat).set({ updatedAt: now }).where(eq(chat.id, current.chatId));
 		await settleRuns(tx, { runIds: [runId] });
@@ -736,11 +771,28 @@ export async function sweepStaleRuns(
 
 			const now = new Date();
 			const base = { id: candidate.id, chatId: candidate.chatId };
+			const cancelQuestions = () =>
+				tx
+					.update(runQuestion)
+					.set({ status: "cancelled" })
+					.where(and(eq(runQuestion.runId, candidate.id), eq(runQuestion.status, "pending")));
+			const closeBrowser = () =>
+				tx
+					.update(browserSession)
+					.set({ status: "closed", endedAt: now, updatedAt: now })
+					.where(
+						and(
+							eq(browserSession.runId, candidate.id),
+							inArray(browserSession.status, ["starting", "live"]),
+						),
+					);
 			if (current.stopRequestedAt) {
 				await tx
 					.update(run)
 					.set({ status: "cancelled", stopReason: "aborted", finishedAt: now, updatedAt: now })
 					.where(eq(run.id, candidate.id));
+				await cancelQuestions();
+				await closeBrowser();
 				await settleRuns(tx, { runIds: [candidate.id] });
 				return { ...base, action: "cancelled" };
 			}
@@ -755,6 +807,8 @@ export async function sweepStaleRuns(
 						updatedAt: now,
 					})
 					.where(eq(run.id, candidate.id));
+				await cancelQuestions();
+				await closeBrowser();
 				await settleRuns(tx, { runIds: [candidate.id] });
 				return { ...base, action: "failed" };
 			}
@@ -762,6 +816,8 @@ export async function sweepStaleRuns(
 				.update(run)
 				.set({ status: "queued", updatedAt: now })
 				.where(eq(run.id, candidate.id));
+			await cancelQuestions();
+			await closeBrowser();
 			return { ...base, action: "requeued" };
 		});
 		if (result) swept.push(result);
@@ -842,6 +898,8 @@ export type EarlierRun = {
 		/** The end of the result. */
 		ending: string;
 	}[];
+	/** Decisions the user made while the run was working. */
+	questions: { questions: RunQuestion[]; answers: RunQuestionAnswer[] | null }[];
 };
 
 const EARLIER_RUNS = 10;
@@ -889,13 +947,18 @@ export async function loadEarlierWork(db: Db, runId: string): Promise<EarlierRun
 		.where(inArray(runStep.runId, runs.map((row) => row.id)))
 		.orderBy(asc(runStep.runId), asc(runStep.stepIndex));
 
+	const answers = await listAnsweredRunQuestions(db, runs.map((row) => row.id));
+
 	return runs
 		.reverse()
 		.map((row) => ({
 			...row,
 			actions: steps.filter((step) => step.runId === row.id).flatMap((step) => step.actions),
+			questions: answers
+				.filter((answer) => answer.runId === row.id)
+				.map(({ questions, answers: given }) => ({ questions, answers: given })),
 		}))
-		.filter((row) => row.actions.length > 0);
+		.filter((row) => row.actions.length > 0 || row.questions.length > 0);
 }
 
 export type ActivityTodo = { content: string; status: "pending" | "in_progress" | "completed" };
@@ -945,7 +1008,7 @@ export async function listRunActivity(
 					jsonb_build_object(
 						'id', t.c->>'id',
 						'name', t.c->>'name',
-						'label', left(coalesce(t.c->'input'->>'path', t.c->'input'->>'command', t.c->'input'->>'pattern', t.c->'input'->>'query', t.c->'input'->>'url', t.c->'input'->>'skill', t.c->'input'->>'id', (t.c->'input'->>'kind') || ': ' || (t.c->'input'->>'prompt'), ''), 160),
+						'label', left(coalesce(t.c->'input'->>'path', t.c->'input'->>'command', t.c->'input'->>'pattern', t.c->'input'->>'query', t.c->'input'->>'url', t.c->'input'->>'skill', t.c->'input'->>'id', t.c->'input'->'questions'->0->>'header', (t.c->'input'->>'kind') || ': ' || (t.c->'input'->>'prompt'), ''), 160),
 						'added', case t.c->>'name'
 							when 'edit' then coalesce(array_length(string_to_array(t.c->'input'->>'newString', chr(10)), 1), 0)
 							when 'write' then coalesce(array_length(string_to_array(t.c->'input'->>'content', chr(10)), 1), 0)

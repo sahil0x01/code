@@ -31,7 +31,12 @@ export function ChatList({
 						</span>
 						<span className="flex shrink-0 items-center gap-3">
 							{chat.unread && <UnreadMark />}
-							{chat.lastRunStatus && <RunStatusBadge status={chat.lastRunStatus} />}
+							{chat.lastRunStatus && (
+								<RunStatusBadge
+									status={chat.lastRunStatus}
+									waiting={chat.state === "needs_answer"}
+								/>
+							)}
 						</span>
 					</Link>
 				</li>

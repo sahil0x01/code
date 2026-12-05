@@ -5,9 +5,12 @@ import { workingBranchFor } from "@prefill/agent";
 import { answer, asStream, type GitRemote, startGitRemote, toolCalls } from "@prefill/agent/testing";
 import {
 	addMessage,
+	answerRunQuestion,
 	chat,
 	claimRun,
 	getRunLive,
+	getPendingRunQuestion,
+	listRunQuestions,
 	createChat,
 	getChatForUser,
 	installation,
@@ -231,6 +234,73 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		expect(await containerGone(spy.ids[0] ?? "")).toBe(true);
 	});
 
+	it("waits for an answer and continues the same run", async () => {
+		const { userId, runId } = await setup();
+		const questions = [
+			{
+				header: "Auth",
+				question: "Which session should the settings page use?",
+				options: [{ label: "Existing session", recommended: true }, { label: "API token" }],
+			},
+		];
+		const model = new MockLanguageModelV4({
+			doGenerate: [
+				toolCalls({ name: "ask_user", input: { questions } }),
+				answer("Used the existing session."),
+			],
+		});
+
+		const started = executeRun(deps(model), runId);
+		await waitFor(async () => (await getPendingRunQuestion(db, userId, runId)) !== null);
+		const question = await getPendingRunQuestion(db, userId, runId);
+		if (!question) throw new Error("no question");
+		expect(question.questions[0]?.header).toBe("Auth");
+
+		expect(
+			await answerRunQuestion(db, userId, question.id, [
+				{ header: "Auth", selected: ["Existing session"], custom: null, skipped: false },
+			]),
+		).toMatchObject({ ok: true });
+
+		expect(await started).toEqual({ claimed: true, status: "succeeded", stopReason: "completed" });
+		const steps = await listRunSteps(db, userId, runId);
+		expect(steps[0]?.toolCalls[0]?.name).toBe("ask_user");
+		expect(steps[0]?.toolResults[0]?.output).toContain("Existing session");
+		expect(JSON.stringify(model.doGenerateCalls[1]?.prompt)).toContain("Existing session");
+	});
+
+	it("stops the run when nobody answers in time", async () => {
+		const { userId, chatId, runId } = await setup();
+		const model = new MockLanguageModelV4({
+			doGenerate: [
+				toolCalls({
+					name: "ask_user",
+					input: {
+						questions: [
+							{
+								header: "Auth",
+								question: "Which session should the page use?",
+								options: [{ label: "Existing" }, { label: "Token" }],
+							},
+						],
+					},
+				}),
+				answer("Should not be reached."),
+			],
+		});
+
+		const result = await executeRun(
+			deps(model, { questionTimeoutMs: 100, questionPollMs: 10 }),
+			runId,
+		);
+		expect(result).toEqual({ claimed: true, status: "failed", stopReason: "error" });
+		const row = (await listRuns(db, userId, chatId)).at(-1);
+		expect(row?.error).toContain("no answer");
+		const questions = await listRunQuestions(db, userId, chatId);
+		expect(questions).toHaveLength(1);
+		expect(questions[0]?.status).toBe("expired");
+	});
+
 	it("runs the setup script, offers the repository's skills and counts a helper's tokens", async () => {
 		const first = await setup();
 		await executeRun(
@@ -439,7 +509,7 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 
 		expect(await executeRun(deps(model), next.runId)).toMatchObject({ status: "succeeded" });
 
-		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["glob", "grep", "list", "read", "task", "update_context", "write_plan"]);
+		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["ask_user", "glob", "grep", "list", "read", "task", "update_context", "write_plan"]);
 		// The helper sees what an earlier run changed.
 		expect(JSON.stringify(model.doGenerateCalls[1]?.prompt)).toContain("from run one");
 		expect((await remote.git(`rev-parse ${first.branch}`)).stdout).toBe(before);
@@ -1266,7 +1336,7 @@ describe.skipIf(!hasDocker)("executeRun", () => {
 		const result = await executeRun(deps(model), runId);
 
 		expect(result).toMatchObject({ status: "succeeded" });
-		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["glob", "grep", "list", "read", "task", "update_context", "write_plan"]);
+		expect(model.doGenerateCalls[0]?.tools?.map((tool) => tool.name).sort()).toEqual(["ask_user", "glob", "grep", "list", "read", "task", "update_context", "write_plan"]);
 		expect((await remote.git(`rev-parse --verify ${branch}`)).exitCode).not.toBe(0);
 		expect((await listMessages(db, userId, chatId)).at(-1)?.content).toBe("Plan: edit README.md.");
 		expect((await getChatForUser(db, userId, chatId))?.workingBranch).toBeNull();

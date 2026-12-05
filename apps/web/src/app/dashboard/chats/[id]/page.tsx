@@ -4,6 +4,7 @@ import {
 	listMessages,
 	listOverlaps,
 	listRunActivity,
+	listRunQuestions,
 	listRuns,
 	getModelSource,
 	listConnections,
@@ -17,6 +18,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { AutoRefresh } from "@/components/dashboard/auto-refresh";
+import { BrowserPanel } from "@/components/dashboard/browser-panel";
 import { ChangesPanel } from "@/components/dashboard/changes-panel";
 import { ChatThread } from "@/components/dashboard/chat-thread";
 import { ChatWorkspace } from "@/components/dashboard/chat-workspace";
@@ -145,9 +147,10 @@ export default async function ChatPage({
 	const chat = await getChatForUser(db, session.user.id, id);
 	if (!chat) notFound();
 
-	const [messages, runs, overlaps, connections, attached, source, projectSkills, notes] = await Promise.all([
+	const [messages, runs, questions, overlaps, connections, attached, source, projectSkills, notes] = await Promise.all([
 		listMessages(db, session.user.id, chat.id),
 		listRuns(db, session.user.id, chat.id),
+		listRunQuestions(db, session.user.id, chat.id),
 		listOverlaps(db, session.user.id, chat.id),
 		listConnections(db, session.user.id),
 		listAttachments(db, session.user.id, chat.id),
@@ -164,6 +167,20 @@ export default async function ChatPage({
 	const runByMessage = new Map(runs.map((run) => [run.messageId, run] as const));
 	const runIds = new Set(runs.map((run) => run.id));
 	const stepsByRun = Map.groupBy(activity, (step) => step.runId);
+	const questionsByRun = Map.groupBy(questions, (question) => question.runId);
+	// The worker marks an expired question a moment later; the page does not wait for it.
+	const questionCards = (runId: string) =>
+		(questionsByRun.get(runId) ?? []).map((question) => ({
+			id: question.id,
+			status:
+				question.status === "pending" && question.expiresAt.getTime() <= Date.now()
+					? ("expired" as const)
+					: question.status,
+			questions: question.questions,
+			answers: question.answers,
+			createdAt: question.createdAt.toISOString(),
+			expiresAt: question.expiresAt.toISOString(),
+		}));
 	// Skills the agent offered, shown under its reply with a button to add each.
 	const suggestionsByRun = new Map<string, SkillSuggestion[]>();
 	for (const step of activity) {
@@ -218,6 +235,9 @@ export default async function ChatPage({
 	].join("|");
 
 	const running = runs.find((run) => run.status === "running");
+	const pendingQuestion = running
+		? questionCards(running.id).find((question) => question.status === "pending")
+		: undefined;
 	const canPlay = recordingStore() !== null;
 	const chatCost = runs.reduce((sum, run) => sum + run.modelCost + run.sandboxCost + run.webCost, 0);
 	const hasPull = chat.pullRequestNumber !== null && chat.pullRequestUrl?.startsWith("https://");
@@ -292,6 +312,7 @@ export default async function ChatPage({
 												canPlay={canPlay}
 												run={run}
 												steps={stepsByRun.get(run.id) ?? []}
+												questions={questionCards(run.id)}
 												ahead={unfinished.findIndex((other) => other.id === run.id)}
 												steering={run.steer && run.status === "queued" && running !== undefined}
 													steered={(steeredByRun.get(run.id) ?? []).map((steered) => ({
@@ -324,6 +345,13 @@ export default async function ChatPage({
 						</ol>
 					</ChatThread>
 				}
+				browser={
+					<BrowserPanel
+						chatId={chat.id}
+						canBrowse={chat.startCommand !== null && chat.appPort !== null}
+						runActive={running !== undefined}
+					/>
+				}
 				composer={
 					chat.merged ? (
 						<p className="text-sm text-muted">
@@ -337,20 +365,31 @@ export default async function ChatPage({
 							for further changes.
 						</p>
 					) : chat.connected ? (
-						<MessageForm
-							key={chat.id}
-							chatId={chat.id}
-							projectId={chat.projectId}
-							branch={chat.workingBranch ?? chat.baseBranch}
-							canMerge={hasPull === true}
-							defaultModel={defaultModel}
-							defaultReasoning={defaultReasoning}
-							ownModels={ownModels}
-							source={source}
-							running={
-								running && { id: running.id, stopping: running.stopRequestedAt !== null }
-							}
-						/>
+						<>
+							{pendingQuestion && (
+								<div className="pixel-inset mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 bg-surface px-3 py-2 text-sm">
+									<span className="font-mono text-xs uppercase text-accent">Waiting for you</span>
+									<a href={`#question-${pendingQuestion.id}`} className="underline hover:text-foreground">
+										Answer the agent&apos;s question above
+									</a>
+								</div>
+							)}
+							<MessageForm
+								key={chat.id}
+								chatId={chat.id}
+								projectId={chat.projectId}
+								branch={chat.workingBranch ?? chat.baseBranch}
+								canMerge={hasPull === true}
+								defaultModel={defaultModel}
+								defaultReasoning={defaultReasoning}
+								ownModels={ownModels}
+								source={source}
+								blocked={pendingQuestion !== undefined}
+								running={
+									running && { id: running.id, stopping: running.stopRequestedAt !== null }
+								}
+							/>
+						</>
 					) : (
 						<p className="text-sm text-muted">
 							This project is disconnected from GitHub, so the chat is read-only. Reconnect the
