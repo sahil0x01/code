@@ -1010,8 +1010,10 @@ async function perform(
 			// The pane should be live without anyone asking. Starting it in the background lets the
 			// model work while the app boots; the first browser tool joins the same startup.
 			if (liveBrowser) {
+				// A failed live view is not a failed run and must not change the proof wording;
+				// the pane and the browser tools carry the error themselves.
 				void liveBrowser.ensure().catch((error) => {
-					browserProblem = `The live browser could not start: ${redact.text(describe(error))}`;
+					console.warn("live browser did not start", redact.text(describe(error)));
 				});
 			}
 			// A merge without conflicts needs no model.

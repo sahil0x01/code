@@ -84,9 +84,18 @@ export function createLiveBrowser(options: LiveBrowserOptions): LiveBrowser {
 	let live = false;
 	let liveUrl: string | undefined;
 	let starting: Promise<string> | undefined;
+	let daemonPid: number | undefined;
 	let closed = false;
+	let closing = false;
 	let pumping = false;
 	let timer: NodeJS.Timeout | undefined;
+
+	const stopDaemon = async () => {
+		if (!daemonPid) return;
+		await options.sandbox
+			.exec(`kill -TERM ${daemonPid} 2>/dev/null || true`, { timeoutMs: 5_000 })
+			.catch(() => {});
+	};
 
 	const request = async (action: string, input: Record<string, unknown> = {}) => {
 		const result = await options.sandbox.exec(
@@ -123,7 +132,11 @@ export function createLiveBrowser(options: LiveBrowserOptions): LiveBrowser {
 				`(cd ${workspace} && git diff --binary HEAD) > "$patch"`,
 				`if [ -s "$patch" ]; then git apply --whitespace=nowarn "$patch" || { rm -f "$patch"; exit 1; }; fi`,
 				`rm -f "$patch"`,
-				`(cd ${workspace} && git ls-files --others --exclude-standard -z | tar --null -T - --exclude=node_modules -cf -) | tar -xf -`,
+				`list=$(mktemp)`,
+				`archive=$(mktemp)`,
+				`(cd ${workspace} && git ls-files --others --exclude-standard -z) > "$list"`,
+				`if [ -s "$list" ]; then (cd ${workspace} && tar --exclude=node_modules --null -cf "$archive" -T "$list") || { rm -f "$list" "$archive"; exit 1; }; tar -xf "$archive" || { rm -f "$list" "$archive"; exit 1; }; fi`,
+				`rm -f "$list" "$archive"`,
 			].join(" && "),
 			{ timeoutMs: 60_000, signal: options.signal },
 		);
@@ -158,7 +171,7 @@ export function createLiveBrowser(options: LiveBrowserOptions): LiveBrowser {
 
 	const start = async () => {
 		if (live && sessionId) return liveUrl ?? "";
-		if (closed) throw new ToolError("The live browser is closed. Finish the visual work without it.");
+		if (closed || closing) throw new ToolError("The live browser is closed. Finish the visual work without it.");
 		// Every attempt gets its own port, so a daemon left by a failed start cannot block the retry.
 		controlPort = 20_000 + randomBytes(2).readUInt16BE(0) % 10_000;
 		if (!sessionId) {
@@ -226,6 +239,12 @@ export function createLiveBrowser(options: LiveBrowserOptions): LiveBrowser {
 			});
 			throw new ToolError("The live browser could not start.");
 		}
+		const pid = Number(started.stdout.trim());
+		if (Number.isInteger(pid) && pid > 0) daemonPid = pid;
+		if (closing) {
+			await stopDaemon();
+			throw new ToolError("The live browser was closed before it finished starting.");
+		}
 
 		const read = (path: string) =>
 			options.sandbox
@@ -234,7 +253,7 @@ export function createLiveBrowser(options: LiveBrowserOptions): LiveBrowser {
 				.catch(() => "");
 		// The app may need a while to install or boot; the daemon reports when both are ready.
 		const deadline = Date.now() + (options.app.startTimeoutMs ?? 90_000) + 30_000;
-		while (Date.now() < deadline && !options.signal.aborted) {
+		while (Date.now() < deadline && !options.signal.aborted && !closing) {
 			await sleep(500, options.signal);
 			const now = await status();
 			if (!now) {
@@ -453,6 +472,7 @@ export function createLiveBrowser(options: LiveBrowserOptions): LiveBrowser {
 				return;
 			}
 			if (!closed) {
+				closing = true;
 				// The agent may have finished editing after its last browser action. Show the last
 				// state to the viewer before taking the app away.
 				if (live && !options.signal.aborted) {
@@ -460,6 +480,12 @@ export function createLiveBrowser(options: LiveBrowserOptions): LiveBrowser {
 					await request("reload").catch(() => {});
 					if (options.frames) await sleep(1_100, options.signal);
 				}
+				// TERM lets the daemon stop the app's process group even if it is still starting;
+				// proof must not race a half-started app for the same port.
+				await stopDaemon();
+				if (starting) await starting.catch(() => {});
+				// A start that was already past its closing check may have launched the daemon.
+				await stopDaemon();
 				closed = true;
 				clearInterval(timer);
 				try {
