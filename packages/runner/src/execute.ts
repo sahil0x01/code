@@ -65,6 +65,7 @@ import {
 	releaseRun,
 	type ReasoningLevel,
 	setChangedFiles,
+	setProjectAppIfUnset,
 	setPullRequest,
 	setPullRequestError,
 	setRecording,
@@ -311,7 +312,7 @@ function instructionsFor(
 	}
 	if (canCheckApp) {
 		lines.push(
-			"When your change affects what the web app shows or does, verify it with the check_app tool and fix any errors it reports before you finish. Say in your summary what you checked.",
+			"When your change affects what the web app shows or does, the live browser is already opening: use browser_snapshot and the browser actions to verify it, fix what the console or failed requests report, and leave the browser open on the changed screen before you finish. Use check_app only for scripted assertions. Say in your summary what you checked.",
 		);
 	}
 	if (proof) lines.push(proof);
@@ -555,20 +556,15 @@ async function perform(
 
 	if (before.cost >= limits.maxCost) return clean(overBudget(limits.maxCost));
 
-	// A run that can change things may need proof, which is recorded in a browser.
+	// A run that can change things may need proof or the live browser, both of which use this image.
 	let image = deps.image;
 	let app: { startCommand: string; port: number; startTimeoutMs?: number } | undefined;
 	let browser = false;
 	let browserProblem: string | undefined;
-	const startable = !readOnly && project.startCommand !== null && project.appPort !== null;
-	if (deps.browserImage && !readOnly && (deps.recorder || startable)) {
+	if (deps.browserImage && !readOnly) {
 		try {
 			image = await deps.browserImage();
 			browser = true;
-			if (startable) {
-				const startCommand = project.startCommand ?? "";
-				app = { startCommand, port: project.appPort ?? 0, startTimeoutMs: startTimeoutFor(startCommand) };
-			}
 		} catch (error) {
 			browserProblem = `The browser sandbox could not be prepared: ${redact.text(describe(error))}`;
 		}
@@ -579,13 +575,35 @@ async function perform(
 	track(sandbox, deps.sandboxHourlyCost?.[browser ? "browser" : "plain"] ?? 0);
 	await clearRunWaiting(deps.db, runId, attempt);
 	const workspace = await prepareWorkspace(sandbox, spec);
-	// A project nobody configured is read from its files, so its proof is the app and not a page of text.
+	// A project nobody configured is read from its files. The result is saved only where the
+	// user left the field empty, so a chosen command or port always wins.
 	let appGuessed = false;
 	let detected: Detected | null = null;
-	if (!readOnly) detected = await findProject(sandbox);
-	if (browser && !app && detected?.app) {
-		app = detected.app;
-		appGuessed = true;
+	if (!readOnly) {
+		detected = await findProject(sandbox);
+		const guessed = detected?.app;
+		if (project.startCommand && project.appPort) {
+			app = {
+				startCommand: project.startCommand,
+				port: project.appPort,
+				startTimeoutMs: startTimeoutFor(project.startCommand),
+			};
+		} else if (project.startCommand && guessed) {
+			app = { startCommand: project.startCommand, port: guessed.port, startTimeoutMs: startTimeoutFor(project.startCommand) };
+			appGuessed = true;
+		} else if (project.appPort && guessed) {
+			app = { startCommand: guessed.startCommand, port: project.appPort, startTimeoutMs: guessed.startTimeoutMs };
+			appGuessed = true;
+		} else if (guessed) {
+			app = guessed;
+			appGuessed = true;
+		}
+		if (app && (!project.startCommand || project.appPort === null)) {
+			await setProjectAppIfUnset(deps.db, project.id, {
+				startCommand: app.startCommand,
+				appPort: app.port,
+			}).catch((error) => console.warn("could not save the detected app", describe(error)));
+		}
 	}
 	// A branch that was never saved starts from the base, so there is nothing to merge.
 	const merge: BaseMerge | undefined = !context.run.updateBase
@@ -989,6 +1007,13 @@ async function perform(
 		const setup = readOnly ? undefined : await prepare(sandbox, project.installCommand, env, abort);
 		try {
 			await checkDisk();
+			// The pane should be live without anyone asking. Starting it in the background lets the
+			// model work while the app boots; the first browser tool joins the same startup.
+			if (liveBrowser) {
+				void liveBrowser.ensure().catch((error) => {
+					browserProblem = `The live browser could not start: ${redact.text(describe(error))}`;
+				});
+			}
 			// A merge without conflicts needs no model.
 			const withoutModel = merge !== undefined && merge.state !== "conflicts";
 			steerable = !withoutModel;
@@ -1054,7 +1079,13 @@ async function perform(
 					await checkCredits();
 				},
 				tools: {
-					...(app && { check_app: checkAppTool(sandbox, { ...app, env }, { images: inputs.toolImage }) }),
+					...(app && {
+						check_app: checkAppTool(
+							sandbox,
+							{ ...app, env },
+							{ images: inputs.toolImage, live: liveBrowser },
+						),
+					}),
 					...(liveBrowser?.tools ?? {}),
 				},
 				limits: {

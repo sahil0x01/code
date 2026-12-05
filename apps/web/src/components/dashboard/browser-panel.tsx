@@ -138,17 +138,6 @@ export function BrowserPanel({
 		}
 	};
 
-	if (!canBrowse) {
-		return (
-			<div className="px-4 pt-3">
-				<p className="text-sm text-muted">
-					The live browser needs a start command and app port. Set them on the project&apos;s Setup
-					page, then start a run that changes code.
-				</p>
-			</div>
-		);
-	}
-
 	return (
 		<div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
 			<div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -193,8 +182,10 @@ export function BrowserPanel({
 				<div className="flex flex-col gap-2">
 					<p className="text-sm text-muted">
 						{runActive
-							? "The agent has not opened the browser yet. It opens when a visual check is needed, or you can ask it to open now."
-							: "No browser has been opened in this chat yet."}
+							? "Detecting how to run this project and opening the app. It will appear here when it is ready."
+							: canBrowse
+								? "No browser has been opened in this chat yet. Start a run that changes code and the app will open here."
+								: "The agent will detect how to run this project when a run starts. You can also set a start command and port yourself in Setup to override the guess."}
 					</p>
 					{runActive && (
 						<button
@@ -203,7 +194,7 @@ export function BrowserPanel({
 							onClick={() => void askAgent()}
 							className={buttonClass("secondary", "sm")}
 						>
-							{sending ? "Asking…" : "Ask the agent to open it"}
+							{sending ? "Asking…" : "Nudge the agent to open it"}
 						</button>
 					)}
 				</div>

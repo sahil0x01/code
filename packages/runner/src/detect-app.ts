@@ -38,6 +38,7 @@ export const PROJECT_FILES = [
 	"build.gradle",
 	"build.gradle.kts",
 	"mix.exs",
+	"index.html",
 ] as const;
 
 export type ProjectFiles = Partial<Record<(typeof PROJECT_FILES)[number], string>> & {
@@ -107,15 +108,28 @@ function node(files: ProjectFiles): Detected | null {
 	const name = has("dev") ? "dev" : has("start") ? "start" : null;
 	const dependencies = { ...pkg.dependencies, ...pkg.devDependencies };
 	const framework = NODE_FRAMEWORKS.find(([dependency]) => dependency in dependencies);
-	if (name && framework) {
+	// Any dev/start script may be a server; a known framework gives its port, otherwise 3000.
+	if (name) {
 		const fromScript = Number(PORT_IN_SCRIPT.exec(String(scripts[name]))?.[1]);
 		found.app = {
 			startCommand: `${manager} run ${name}`,
-			port: validPort(fromScript) ? fromScript : framework[1],
+			port: validPort(fromScript) ? fromScript : (framework?.[1] ?? 3000),
 			startTimeoutMs: QUICK_START,
 		};
 	}
 	return found;
+}
+
+/** A plain HTML site with no framework: Python's server is already in the sandbox. */
+function staticSite(files: ProjectFiles): Detected | null {
+	if (files["index.html"] === undefined) return null;
+	return {
+		app: {
+			startCommand: "python3 -m http.server 8000 --bind 127.0.0.1",
+			port: 8000,
+			startTimeoutMs: QUICK_START,
+		},
+	};
 }
 
 function rust(files: ProjectFiles): Detected | null {
@@ -244,7 +258,7 @@ function elixir(files: ProjectFiles): Detected | null {
 	};
 }
 
-const LANGUAGES = [node, rust, go, python, ruby, php, java, dotnet, elixir];
+const LANGUAGES = [node, rust, go, python, ruby, php, java, dotnet, elixir, staticSite];
 
 /** What the repository says about how to set it up, build, test and run it. Null when it says nothing. */
 export function detectProject(files: ProjectFiles): Detected | null {

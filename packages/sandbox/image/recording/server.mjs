@@ -5,7 +5,8 @@ import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { createServer as createNetServer } from "node:net";
-import { mkdir, readFile, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 
 const specPath = process.argv[2];
 const spec = JSON.parse(await readFile(specPath, "utf8"));
@@ -200,6 +201,60 @@ async function snapshot(wantScreenshot) {
 	return { text: lines.filter(Boolean).join("\n") };
 }
 
+function within(ms, promise) {
+	let timer;
+	const limit = new Promise((_, reject) => {
+		timer = setTimeout(() => reject(new Error(`The check took longer than ${ms} ms`)), ms);
+	});
+	return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
+/** Runs an optional agent script in the existing page and reports what the page shows. */
+async function check(input) {
+	if (!page) throw new Error("The browser is not ready.");
+	consoleProblems.length = 0;
+	networkProblems.length = 0;
+	// Reload the current page so the report is about this load, not an earlier one.
+	const target = input.path
+		? `http://127.0.0.1:${port}${input.path}`
+		: page.url() === "about:blank"
+			? baseURL
+			: page.url();
+	await page.goto(target, { waitUntil: "domcontentloaded" });
+	let script;
+	let failure = null;
+	try {
+		if (input.script) {
+			// The same path is reused for every check, so a query keeps Node from caching the old script.
+			const module = await import(`${pathToFileURL(input.script).href}?v=${Date.now()}`);
+			script = module.default;
+			if (typeof script !== "function") throw new Error("The check script needs a default export function");
+		}
+		const { expect } = await import("/opt/prefill/node_modules/@playwright/test/index.mjs");
+		if (script) await within(input.timeoutMs ?? 60_000, script({ page, expect, baseURL, shot: async () => {} }));
+		await page.waitForTimeout(300);
+	} catch (error) {
+		failure = message(error);
+	}
+	const snapshot = await page
+		.locator("body")
+		.ariaSnapshot({ timeout: 5000 })
+		.catch((error) => `The page could not be read: ${message(error)}`);
+	const picture = input.picture
+		? (await page.screenshot({ type: "jpeg", quality: 70 })).toString("base64")
+		: undefined;
+	return {
+		status: "checked",
+		passed: failure === null,
+		error: failure,
+		url: page.url(),
+		snapshot: snapshot.slice(0, 12_000),
+		console: consoleProblems,
+		network: networkProblems,
+		...(picture && { picture }),
+	};
+}
+
 async function frame() {
 	const picture = await page.screenshot({ type: "jpeg", quality: 65 });
 	const hash = createHash("sha1").update(picture).digest("hex");
@@ -268,6 +323,13 @@ async function run(action, input) {
 		}
 		case "frame":
 			return frame();
+		case "check":
+			return check(input);
+		case "reload": {
+			await page.reload({ waitUntil: "domcontentloaded" });
+			await page.waitForTimeout(300);
+			return { ok: true, url: page.url() };
+		}
 		case "console":
 			return { ok: true, problems: consoleProblems };
 		case "network":

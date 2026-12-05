@@ -160,6 +160,22 @@ export async function updateProjectSetup(
 		.where(eq(project.id, projectId));
 }
 
+/** Fills only the fields the user left empty, so a chosen start command or port always wins. */
+export async function setProjectAppIfUnset(
+	db: Db,
+	projectId: string,
+	app: { startCommand: string; appPort: number },
+) {
+	await db
+		.update(project)
+		.set({
+			startCommand: sql`coalesce(${project.startCommand}, ${app.startCommand})`,
+			appPort: sql`coalesce(${project.appPort}, ${app.appPort})`,
+			updatedAt: new Date(),
+		})
+		.where(eq(project.id, projectId));
+}
+
 export function listEnvVars(db: Db, projectId: string) {
 	return db
 		.select({ name: projectEnvVar.name, updatedAt: projectEnvVar.updatedAt })

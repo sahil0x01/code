@@ -30,6 +30,14 @@ describe("detectProject: Node", () => {
 		expect(found?.build).toBe("npm run build");
 		expect(detectProject({ "package.json": "not json" })).toBeNull();
 	});
+
+	it("treats any start script as a possible app, and a plain index.html as a static site", () => {
+		expect(detectProject({ "package.json": pkg({ start: "node server.js" }, {}) })?.app).toMatchObject({
+			startCommand: "npm run start",
+			port: 3000,
+		});
+		expect(detectProject({ "index.html": "<h1>Hello</h1>" })?.app?.startCommand).toContain("http.server");
+	});
 });
 
 describe("detectProject: compiled languages wait for the first build", () => {

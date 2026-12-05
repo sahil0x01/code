@@ -212,7 +212,7 @@ describe.skipIf(!hasDocker)("executeRun with a recording", () => {
 		expect(second?.output).toContain("The script failed");
 		expect(second?.output).toContain("Other");
 		const prompt = model.doGenerateCalls[0]?.prompt[0];
-		expect(prompt?.role === "system" && prompt.content).toContain("verify it with the check_app tool");
+		expect(prompt?.role === "system" && prompt.content).toContain("the live browser is already opening");
 		expect((await result(userId, chatId))?.status).toBe("succeeded");
 	});
 

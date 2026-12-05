@@ -61,6 +61,10 @@ describe.skipIf(!hasDocker)("live browser", () => {
 		if (!claimed.ok) throw new Error(claimed.reason);
 
 		await sandbox.writeFile("/tmp/live-app/server.mjs", APP);
+		const init = await sandbox.exec(
+			"cd /workspace && git init -q && git config user.email test@example.test && git config user.name Test && printf 'live\\n' > README.md && git add README.md && git commit -qm initial",
+		);
+		if (init.exitCode !== 0) throw new Error(`git init failed: ${init.stderr}`);
 		live = createLiveBrowser({
 			db,
 			sandbox,

@@ -17,12 +17,6 @@ export async function POST(
 
 	const chat = await getChatForUser(db, session.user.id, id);
 	if (!chat) return new Response("Not found.", { status: 404 });
-	if (chat.startCommand === null || chat.appPort === null) {
-		return Response.json(
-			{ error: "Set a start command and app port on the project first." },
-			{ status: 400 },
-		);
-	}
 
 	const working = (await listRuns(db, session.user.id, id)).find(
 		(row) => row.status === "running",

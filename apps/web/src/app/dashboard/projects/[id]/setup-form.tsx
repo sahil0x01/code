@@ -99,8 +99,9 @@ export function SetupForm({
 				className={`${field} w-32 font-mono`}
 			/>
 			<p className="text-sm text-muted">
-				With both set, the agent can check its changes in a real browser, and you can tick
-				&quot;Record video&quot; on a message to get a video.
+				Both are optional. Leave them empty and the agent reads the repository to detect how to
+				run it, saves the guess here, and opens the app in the live browser. Set them only to
+				override the guess. With them set, you can also tick &quot;Record video&quot; on a message.
 			</p>
 
 			<label className="flex items-center gap-2 text-sm">

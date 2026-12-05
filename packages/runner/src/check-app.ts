@@ -2,7 +2,7 @@ import { imageShelf, ToolError } from "@prefill/agent";
 import type { Sandbox } from "@prefill/sandbox";
 import { tool } from "ai";
 import { z } from "zod";
-import { parseResult, runHarness } from "./recording";
+import { parseResult, runHarness, SCRIPT_PATH } from "./recording";
 
 const MAX_SNAPSHOT_CHARS = 8000;
 
@@ -32,15 +32,22 @@ function report(result: Record<string, unknown>) {
 	].join("\n\n");
 }
 
+type LiveCheck = {
+	check(input: { path?: string; script?: string; picture?: boolean }): Promise<Record<string, unknown>>;
+};
+
 /** Lets the agent run the web app in a real browser and see what happens. */
-export function checkAppTool(sandbox: Sandbox, app: AppUnderTest, options: { images?: boolean } = {}) {
+export function checkAppTool(
+	sandbox: Sandbox,
+	app: AppUnderTest,
+	options: { images?: boolean; live?: LiveCheck } = {},
+) {
 	const pictures = imageShelf();
 	return tool({
 		description:
-			`Start the web app (\`${app.startCommand}\`, port ${app.port}), open it in a real browser and ` +
-			"report the page content, console errors and failed requests. The app is started fresh " +
-			"and stopped afterwards, so do not start it yourself. Use it to confirm that a visible " +
-			"change works. Pass `script` to click and type before the report." +
+			`Use the live browser to open the web app (\`${app.startCommand}\`, port ${app.port}) and ` +
+			"report the page content, console errors and failed requests. It runs in the browser that is " +
+			"already open, so do not start the app yourself. Pass `script` to click and type before the report." +
 			(options.images ? " A screenshot of the final page comes with it, so check how it looks too." : ""),
 		toModelOutput: ({ toolCallId, output }) => pictures.show(toolCallId, String(output)),
 		inputSchema: z.object({
@@ -54,6 +61,22 @@ export function checkAppTool(sandbox: Sandbox, app: AppUnderTest, options: { ima
 				),
 		}),
 		async execute({ path, script }, { abortSignal, toolCallId }) {
+			if (options.live) {
+				if (script) await sandbox.writeFile(SCRIPT_PATH, script);
+				const result = await options.live.check({
+					...(path && { path }),
+					...(script && { script: SCRIPT_PATH }),
+					picture: options.images,
+				});
+				if (result.status !== "checked") {
+					throw new ToolError(String(result.error ?? "The live browser check returned no result."));
+				}
+				const picture = typeof result.picture === "string" ? result.picture : undefined;
+				const text = report({ ...result, picture: picture ? "check.jpg" : undefined });
+				return picture
+					? pictures.keep(toolCallId, Buffer.from(picture, "base64"), "image/jpeg", text)
+					: text;
+			}
 			const run = await runHarness(sandbox, {
 				...app,
 				mode: "check",
