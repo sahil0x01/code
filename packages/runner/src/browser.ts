@@ -169,10 +169,12 @@ export function createLiveBrowser(options: LiveBrowserOptions): LiveBrowser {
 			startPump();
 			return url;
 		}
-		const detail = await options.sandbox
-			.readFile(`${dir}/daemon.log`)
-			.then((bytes) => new TextDecoder().decode(bytes).slice(-1500))
-			.catch(() => "");
+		const read = (path: string) =>
+			options.sandbox
+				.readFile(path)
+				.then((bytes) => new TextDecoder().decode(bytes).slice(-1500))
+				.catch(() => "");
+		const detail = (await read(`${dir}/error.txt`)) || (await read(`${dir}/daemon.log`));
 		await setBrowserSessionStatus(options.db, sessionId, "failed", {
 			error: detail || "The live browser did not become ready.",
 		});
